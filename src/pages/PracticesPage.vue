@@ -30,7 +30,6 @@
               <th class="text-right">Target</th>
               <th class="text-right">Opening</th>
               <th>Unit</th>
-              <th class="text-right">Mala</th>
               <th>Status</th>
               <th></th>
             </tr>
@@ -74,7 +73,6 @@
                 {{ practice.openingBalance ? formatCount(practice.openingBalance) : '—' }}
               </td>
               <td class="ng-faint">{{ practice.unit }}</td>
-              <td class="text-right ng-faint ng-tnum">{{ practice.malaSize || '—' }}</td>
               <td>
                 <span class="ng-chip">{{ practice.status }}</span>
               </td>

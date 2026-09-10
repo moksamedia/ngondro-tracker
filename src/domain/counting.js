@@ -1,89 +1,46 @@
 /**
- * Counting semantics: mala conversion, and the meter-reading delta chain.
+ * Counting semantics: entry values and the meter-reading delta chain.
  *
- * Two things practitioners actually do that a generic counter gets wrong:
- * they count in malas rather than raw numbers, and many of them keep a
- * cumulative tally on a clicker, so they know "the counter now reads 14,300"
- * and not "how many today".
+ * Counts are raw repetitions throughout — what the practitioner did, in the
+ * practice's own unit. The one thing here that is not self-evident is the
+ * meter chain: many practitioners keep a cumulative tally on a clicker, so
+ * they know "the counter now reads 14,300" and not "how many today".
  */
 
 import { compareInstants } from './dateUtils.js'
 
-export const DEFAULT_MALA_SIZE = 108
-
-export const INPUT_MODES = Object.freeze(['count', 'malas', 'meter'])
+export const INPUT_MODES = Object.freeze(['count', 'meter'])
 export const ENTRY_KINDS = Object.freeze(['accumulation', 'correction'])
 
-function safeMalaSize(malaSize) {
-  const size = Number(malaSize)
-  return Number.isFinite(size) && size > 0 ? Math.trunc(size) : DEFAULT_MALA_SIZE
-}
-
-/** Malas -> repetitions. Fractional malas are allowed and rounded. */
-export function countFromMalas(malas, malaSize = DEFAULT_MALA_SIZE) {
-  const value = Number(malas)
-  if (!Number.isFinite(value)) return 0
-  return Math.round(value * safeMalaSize(malaSize))
-}
-
-/** Repetitions -> malas, fractional. For display, not for storage. */
-export function malasFromCount(count, malaSize = DEFAULT_MALA_SIZE) {
-  const value = Number(count)
-  if (!Number.isFinite(value)) return 0
-  return value / safeMalaSize(malaSize)
-}
-
-/** Whole malas plus leftover repetitions, sign preserved separately. */
-export function splitMalas(count, malaSize = DEFAULT_MALA_SIZE) {
-  const size = safeMalaSize(malaSize)
-  const value = Math.trunc(Number(count) || 0)
-  const negative = value < 0
-  const magnitude = Math.abs(value)
-  return {
-    negative,
-    malas: Math.floor(magnitude / size),
-    remainder: magnitude % size,
-    malaSize: size,
-  }
-}
-
 /**
- * "3 malas", "3 malas + 12", "84". Terse because it sits next to the raw
- * count in tables and cards rather than replacing it.
+ * The shortcuts beside the number field.
+ *
+ * Spread rather than evenly spaced: a small correction, an ordinary sitting,
+ * and a long one. Anything else is typed.
  */
-export function formatMalas(count, malaSize = DEFAULT_MALA_SIZE, { long = false } = {}) {
-  const { negative, malas, remainder } = splitMalas(count, malaSize)
-  const sign = negative ? '−' : ''
-  const unit = long ? (malas === 1 ? ' mala' : ' malas') : ' ma'
-  if (malas === 0) return remainder === 0 ? '0' : `${sign}${remainder}`
-  if (remainder === 0) return `${sign}${malas}${unit}`
-  return `${sign}${malas}${unit} + ${remainder}`
-}
+export const QUICK_ADD_STEPS = Object.freeze([10, 100, 500])
 
-/** The shortcuts offered beside the number pad. */
-export function quickAddOptions(malaSize = DEFAULT_MALA_SIZE) {
-  const size = safeMalaSize(malaSize)
-  return [
-    { label: '+1 mala', inputMode: 'malas', inputValue: 1, count: size },
-    { label: '+5 malas', inputMode: 'malas', inputValue: 5, count: size * 5 },
-    { label: '+100', inputMode: 'count', inputValue: 100, count: 100 },
-  ]
+export function quickAddOptions() {
+  return QUICK_ADD_STEPS.map((count) => ({
+    label: `+${count}`,
+    inputMode: 'count',
+    inputValue: count,
+    count,
+  }))
 }
 
 /**
  * Turn what the user typed into a signed count.
  *
- * `meter` mode needs the previous reading, which only the caller knows —
- * see `recomputeMeterChain` for how that is resolved across a whole practice.
+ * `meter` mode needs the previous reading, which only the caller knows — see
+ * `recomputeMeterChain` for how that is resolved across a whole practice.
  */
 export function resolveEntryCount({
   inputMode = 'count',
   inputValue = 0,
   meterReading = null,
-  malaSize = DEFAULT_MALA_SIZE,
   previousReading = null,
 } = {}) {
-  if (inputMode === 'malas') return countFromMalas(inputValue, malaSize)
   if (inputMode === 'meter') {
     const reading = Number(meterReading)
     if (!Number.isFinite(reading)) return 0

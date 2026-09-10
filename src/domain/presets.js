@@ -45,7 +45,6 @@ const p = (name, unit, targetCount, description = '') => ({
   targetCount,
   description,
   kind: 'counted',
-  malaSize: 108,
 })
 
 export const PRESETS = Object.freeze([
@@ -115,7 +114,7 @@ export function findPreset(presetId) {
  */
 export function practicesFromPreset(
   presetId,
-  { defaultTargetCount = null, defaultMalaSize = 108, startingSortOrder = 0, usedColors = [] } = {},
+  { defaultTargetCount = null, startingSortOrder = 0, usedColors = [] } = {},
 ) {
   const preset = findPreset(presetId)
   if (!preset) return []
@@ -130,7 +129,6 @@ export function practicesFromPreset(
       unit: practice.unit,
       targetCount: defaultTargetCount ?? practice.targetCount,
       targetMinutes: null,
-      malaSize: defaultMalaSize ?? practice.malaSize,
       openingBalance: 0,
       color,
       sortOrder: startingSortOrder + index,

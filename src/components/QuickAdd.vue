@@ -141,7 +141,7 @@ import { useQuasar } from 'quasar'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSettingsStore } from '../stores/settings-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
-import { countFromMalas, formatMalas, quickAddOptions } from '../domain/counting.js'
+import { quickAddOptions } from '../domain/counting.js'
 import { formatCount } from '../domain/formatting.js'
 
 const props = defineProps({
@@ -171,7 +171,6 @@ const isCorrection = ref(false)
 
 const modeOptions = [
   { label: 'Count', value: 'count' },
-  { label: 'Malas', value: 'malas' },
   { label: 'Counter', value: 'meter' },
 ]
 
@@ -184,11 +183,7 @@ const practiceOptions = computed(() =>
 )
 
 const selectedPractice = computed(() => practiceStore.practiceById.get(practiceId.value) || null)
-const malaSize = computed(
-  () => selectedPractice.value?.malaSize || settingsStore.values.defaultMalaSize,
-)
-
-const shortcuts = computed(() => quickAddOptions(malaSize.value))
+const shortcuts = quickAddOptions()
 
 /** Whether this reading would be the first in the practice's meter chain. */
 const meterIsBaseline = computed(() => {
@@ -198,20 +193,14 @@ const meterIsBaseline = computed(() => {
 })
 
 const amountLabel = computed(() => {
-  if (inputMode.value === 'malas') return 'Malas'
   if (inputMode.value === 'meter') return 'Counter now reads'
   return selectedPractice.value?.unit ? capitalise(selectedPractice.value.unit) : 'Count'
 })
 
-/** Both units, wherever there is room. */
+/** Only says something when there is something to say. */
 const amountHint = computed(() => {
-  const value = Number(amount.value)
-  if (!Number.isFinite(value) || value === 0) return ' '
-  if (inputMode.value === 'malas') {
-    return `${formatCount(countFromMalas(value, malaSize.value))} at ${malaSize.value} a mala`
-  }
-  if (inputMode.value === 'meter') return meterIsBaseline.value ? 'Sets the baseline' : ' '
-  return formatMalas(value, malaSize.value, { long: true })
+  if (inputMode.value !== 'meter') return ' '
+  return meterIsBaseline.value ? 'Sets the baseline' : ' '
 })
 
 const canSubmit = computed(() => {
@@ -294,9 +283,7 @@ async function record(payload) {
 }
 
 function resolvePlainCount(payload) {
-  return payload.inputMode === 'malas'
-    ? countFromMalas(payload.inputValue, malaSize.value)
-    : Math.round(Number(payload.inputValue) || 0)
+  return Math.round(Number(payload.inputValue) || 0)
 }
 
 /**

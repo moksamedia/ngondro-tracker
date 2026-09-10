@@ -17,7 +17,6 @@ export const TABLES = Object.freeze({
     'unit',
     'targetCount',
     'targetMinutes',
-    'malaSize',
     'openingBalance',
     'color',
     'sortOrder',

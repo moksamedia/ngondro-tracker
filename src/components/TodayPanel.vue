@@ -23,17 +23,11 @@
           </td>
           <td class="text-right ng-tnum">
             {{ formatCount(row.logged) }}
-            <div v-if="row.malaSize" class="ng-faint ng-today__sub">
-              {{ formatMalas(row.logged, row.malaSize) }}
-            </div>
           </td>
           <td class="text-right ng-tnum ng-muted">
             <template v-if="row.required === null">—</template>
             <template v-else>
               {{ formatRate(row.required, { decimals: 0 }) }}
-              <div v-if="row.malaSize" class="ng-faint ng-today__sub">
-                {{ formatRate(row.required / row.malaSize) }} ma
-              </div>
             </template>
           </td>
           <td class="ng-today__bar-cell">
@@ -58,7 +52,6 @@
 <script setup>
 import { computed } from 'vue'
 import { formatCount, formatRate } from '../domain/formatting.js'
-import { formatMalas } from '../domain/counting.js'
 
 const props = defineProps({
   projections: { type: Array, required: true },
@@ -73,7 +66,6 @@ const rows = computed(() =>
       id: projection.practice.id,
       name: projection.practice.name,
       color: projection.practice.color,
-      malaSize: projection.practice.malaSize,
       logged,
       required,
       perActiveDay: projection.pace?.perActiveDay ?? null,

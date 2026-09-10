@@ -13,7 +13,6 @@
  */
 
 import { addDays, daysBetween, eachDay, minDate, maxDate } from './dateUtils.js'
-import { malasFromCount, DEFAULT_MALA_SIZE } from './counting.js'
 
 const DAYS_PER_MONTH = 30.437
 
@@ -308,13 +307,7 @@ export function completionEstimates(aggregates, rates, { today } = {}) {
  * someone who practises four days a week needs roughly 700 on the days they
  * sit down, not the 400/day the naive arithmetic suggests.
  */
-export function requiredPace({
-  remaining,
-  today,
-  targetDate,
-  consistency = 0,
-  malaSize = DEFAULT_MALA_SIZE,
-}) {
+export function requiredPace({ remaining, today, targetDate, consistency = 0 }) {
   if (!targetDate || remaining === null) return null
   const daysLeft = daysBetween(today, targetDate)
 
@@ -327,7 +320,6 @@ export function requiredPace({
       perWeek: 0,
       perMonth: 0,
       perActiveDay: 0,
-      malas: zeroMalas(),
     }
   }
   if (daysLeft <= 0) {
@@ -341,7 +333,6 @@ export function requiredPace({
       perWeek: null,
       perMonth: null,
       perActiveDay: null,
-      malas: null,
     }
   }
 
@@ -359,17 +350,7 @@ export function requiredPace({
     perWeek,
     perMonth,
     perActiveDay,
-    malas: {
-      perDay: malasFromCount(perDay, malaSize),
-      perWeek: malasFromCount(perWeek, malaSize),
-      perMonth: malasFromCount(perMonth, malaSize),
-      perActiveDay: perActiveDay === null ? null : malasFromCount(perActiveDay, malaSize),
-    },
   }
-}
-
-function zeroMalas() {
-  return { perDay: 0, perWeek: 0, perMonth: 0, perActiveDay: 0 }
 }
 
 /**
@@ -552,7 +533,6 @@ export function projectPractice({
     today,
     targetDate,
     consistency: aggregates.consistency,
-    malaSize: practice?.malaSize || DEFAULT_MALA_SIZE,
   })
   const onTrack = onTrackStatus({ practice, activeGoal, aggregates, today })
   const streaks = computeStreaks({

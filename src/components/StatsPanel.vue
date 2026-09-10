@@ -40,7 +40,6 @@
 <script setup>
 import { computed } from 'vue'
 import { formatCount, formatMediumDate, formatPercent, formatRate } from '../domain/formatting.js'
-import { formatMalas } from '../domain/counting.js'
 
 const props = defineProps({
   projection: { type: Object, required: true },
@@ -50,17 +49,11 @@ const aggregates = computed(() => props.projection.aggregates)
 const rates = computed(() => props.projection.rates)
 const statistics = computed(() => props.projection.statistics)
 const streaks = computed(() => props.projection.streaks)
-const malaSize = computed(() => props.projection.practice.malaSize)
-
-const perDay = (value) =>
-  malaSize.value ? `${formatRate(value / malaSize.value)} malas a day` : null
-
 const stats = computed(() => {
   const list = [
     {
       label: 'Recent pace',
       value: `${formatRate(rates.value.ewma, { decimals: 0 })}/day`,
-      note: perDay(rates.value.ewma),
     },
     {
       label: `Last ${rates.value.recentWindowDays} days`,
@@ -83,9 +76,7 @@ const stats = computed(() => {
     {
       label: 'Average session',
       value: formatRate(statistics.value.averageSession, { decimals: 0 }),
-      note: malaSize.value
-        ? formatMalas(statistics.value.averageSession, malaSize.value, { long: true })
-        : null,
+      note: 'across sessions with a positive count',
     },
     {
       label: 'Current streak',

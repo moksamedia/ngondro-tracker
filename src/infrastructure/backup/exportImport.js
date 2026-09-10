@@ -14,7 +14,6 @@
 import { ALL_TABLES, EXPORT_SCHEMA_VERSION, REPLICATED_TABLES } from '../db/db.js'
 import { mergeRecord } from '../../domain/merge.js'
 import { nowInstant } from '../db/record.js'
-import { formatMalas } from '../../domain/counting.js'
 
 export const EXPORT_APP = 'ngondro-tracker'
 
@@ -203,7 +202,6 @@ const CSV_COLUMNS = [
   'practice',
   'practiceDate',
   'count',
-  'malas',
   'unit',
   'durationMinutes',
   'inputMode',
@@ -232,13 +230,11 @@ export function entriesToCsv(entries, practices) {
   for (const entry of entries) {
     if (entry.deletedAt) continue
     const practice = byId.get(entry.practiceId)
-    const malaSize = practice?.malaSize || 108
     lines.push(
       [
         practice?.name || entry.practiceId,
         entry.practiceDate,
         entry.count,
-        malaSize ? formatMalas(entry.count, malaSize) : '',
         practice?.unit || '',
         entry.durationMinutes,
         entry.inputMode,

@@ -20,9 +20,6 @@
           </div>
           <div class="ng-muted ng-practice-card__target">
             of {{ targetLabel }} {{ practice.unit }}
-            <template v-if="malaSize">
-              · {{ formatMalas(aggregates.displayTotal, malaSize, { long: true }) }}
-            </template>
           </div>
 
           <div class="ng-practice-card__meta">
@@ -53,7 +50,6 @@ import ProgressRing from './ProgressRing.vue'
 import OnTrackChip from './OnTrackChip.vue'
 import EstimateRange from './EstimateRange.vue'
 import { formatCount, formatPercent } from '../domain/formatting.js'
-import { formatMalas } from '../domain/counting.js'
 
 const props = defineProps({
   projection: { type: Object, required: true },
@@ -63,7 +59,6 @@ const router = useRouter()
 
 const practice = computed(() => props.projection.practice)
 const aggregates = computed(() => props.projection.aggregates)
-const malaSize = computed(() => practice.value.malaSize)
 
 const percentLabel = computed(() =>
   aggregates.value.target ? formatPercent(aggregates.value.percent, { decimals: 0 }) : '—',

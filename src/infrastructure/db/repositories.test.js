@@ -30,7 +30,6 @@ const practiceInput = (overrides = {}) => ({
   name: 'Prostrations & Refuge',
   unit: 'prostrations',
   targetCount: 111111,
-  malaSize: 108,
   status: 'active',
   startedOn: '2025-01-01',
   ...overrides,
@@ -237,8 +236,8 @@ describe('meter chain reconciliation', () => {
       practiceId: practice.id,
       practiceDate: '2025-01-01',
       count: 540,
-      inputMode: 'malas',
-      inputValue: 5,
+      inputMode: 'count',
+      inputValue: 540,
     })
     expect((await repos.entries.get(entry.id)).count).toBe(540)
   })
@@ -318,7 +317,6 @@ describe('settings', () => {
   it('returns defaults for unset keys', async () => {
     const settings = await repos.settings.all()
     expect(settings.dayStartHour).toBe(4)
-    expect(settings.defaultMalaSize).toBe(108)
     expect(settings.defaultTargetCount).toBe(111111)
     expect(settings.recentWindowDays).toBe(30)
     expect(settings.ewmaHalfLifeDays).toBe(21)
@@ -330,7 +328,6 @@ describe('settings', () => {
     await repos.settings.set('dayStartHour', 6)
     const settings = await repos.settings.all()
     expect(settings.dayStartHour).toBe(6)
-    expect(settings.defaultMalaSize).toBe(108)
   })
 
   /** `syncState` is local only and never replicates. */

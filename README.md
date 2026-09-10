@@ -31,7 +31,7 @@ src/
   domain/            pure functions — no Vue, no Dexie, no clock
     dateUtils.js       civil-date arithmetic in UTC day-numbers
     practiceDay.js     the dayStartHour boundary
-    counting.js        mala conversion, meter delta chain
+    counting.js        entry values, meter delta chain
     presets.js         lineage presets and the practice palette
     projections.js     rates, estimates, required pace, on-track, streaks
     merge.js           conflict resolution, shared with the server
@@ -80,6 +80,11 @@ resurrecting rows on a device that has been offline a long time.
 **The first counter reading sets a baseline and counts nothing.** "My clicker
 reads 14,300" says nothing about how much was done since tracking began. Counts
 from before tracking belong in `openingBalance`, and the entry form says so.
+
+**Counts are raw repetitions, in the practice's own unit.** There is no mala
+arithmetic anywhere — no conversion, no dual display, no mala-sized quick-add.
+A practitioner counting on a mala does that arithmetic themselves and types the
+number they arrived at.
 
 ## Sync
 

@@ -62,16 +62,9 @@
               inputmode="numeric"
               dense
               autofocus
-              :hint="malaSize ? formatMalas(scope.value, malaSize, { long: true }) : ''"
               @keyup.enter="scope.set"
             />
           </q-popup-edit>
-        </q-td>
-      </template>
-
-      <template #body-cell-malas="cell">
-        <q-td :props="cell" class="text-right ng-faint">
-          {{ malaSize ? formatMalas(cell.row.count, malaSize) : '—' }}
         </q-td>
       </template>
 
@@ -140,7 +133,7 @@ import EntryDialog from './EntryDialog.vue'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
 import { formatCount, formatMediumDate } from '../domain/formatting.js'
-import { formatMalas, meterAnomalies } from '../domain/counting.js'
+import { meterAnomalies } from '../domain/counting.js'
 import { entriesToCsv } from '../infrastructure/backup/exportImport.js'
 import { downloadFile } from '../infrastructure/backup/fileSystem.js'
 
@@ -159,8 +152,6 @@ const dialogOpen = ref(false)
 const editing = ref(null)
 const pagination = ref({ sortBy: 'practiceDate', descending: true, rowsPerPage: 15 })
 
-const malaSize = computed(() => props.practice.malaSize)
-
 /** Newest first: the recent end of a years-long record is the useful end. */
 const rows = computed(() => [...props.entries].reverse())
 
@@ -175,7 +166,6 @@ const columns = computed(() => [
     align: 'right',
     sortable: true,
   },
-  { name: 'malas', label: 'Malas', field: 'count', align: 'right' },
   { name: 'mode', label: 'Entered as', field: 'inputMode', align: 'left' },
   {
     name: 'durationMinutes',
@@ -209,7 +199,7 @@ async function saveCount(entry, value) {
   if (!Number.isFinite(count) || count === entry.count) return
   await practiceStore.updateEntry(entry.id, {
     count,
-    inputValue: entry.inputMode === 'malas' ? count / (malaSize.value || 108) : count,
+    inputValue: count,
     kind: count < 0 ? 'correction' : entry.kind,
   })
   syncStore.requestSync('write')
@@ -222,7 +212,6 @@ async function saveNote(entry, value) {
 }
 
 function modeLabel(entry) {
-  if (entry.inputMode === 'malas') return `${entry.inputValue} malas`
   if (entry.inputMode === 'meter') return `counter ${formatCount(entry.meterReading)}`
   return entry.kind === 'correction' ? 'correction' : 'count'
 }

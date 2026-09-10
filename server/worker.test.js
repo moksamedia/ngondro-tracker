@@ -38,7 +38,6 @@ const practiceRow = (overrides = {}) => ({
   unit: 'prostrations',
   targetCount: 111111,
   targetMinutes: null,
-  malaSize: 108,
   openingBalance: 0,
   color: '#A3543D',
   sortOrder: 0,

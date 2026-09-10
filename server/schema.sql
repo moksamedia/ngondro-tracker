@@ -16,7 +16,6 @@ CREATE TABLE IF NOT EXISTS practices (
   unit           TEXT NOT NULL DEFAULT 'repetitions',
   targetCount    INTEGER,
   targetMinutes  INTEGER,
-  malaSize       INTEGER,
   openingBalance INTEGER NOT NULL DEFAULT 0,
   color          TEXT NOT NULL DEFAULT '#A3543D',
   sortOrder      INTEGER NOT NULL DEFAULT 0,

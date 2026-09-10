@@ -122,7 +122,7 @@ describe('OverviewPage', () => {
 
 describe('PracticesPage', () => {
   /** The management table lists every practice with its settings. */
-  it('lists practices with target, unit and mala size', async () => {
+  it('lists practices with their target and unit', async () => {
     await seedPractice(harness.repos, { days: 5 })
     await harness.practiceStore.loadAll()
 
@@ -131,7 +131,6 @@ describe('PracticesPage', () => {
     expect(text).toContain('Prostrations & Refuge')
     expect(text).toContain('111,111')
     expect(text).toContain('prostrations')
-    expect(text).toContain('108')
   })
 
   /** An empty list says so rather than rendering an empty table. */

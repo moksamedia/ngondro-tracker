@@ -113,7 +113,6 @@
                 <div v-if="row.note" class="ng-faint ng-goal__row-note">{{ row.note }}</div>
               </td>
               <td class="text-right ng-figure ng-goal__row-value">{{ row.count }}</td>
-              <td class="text-right ng-faint ng-goal__row-malas">{{ row.malas }}</td>
             </tr>
           </tbody>
         </table>
@@ -228,22 +227,15 @@ const pace = computed(() =>
     today: today.value,
     targetDate: candidateDate.value,
     consistency: aggregates.value.consistency,
-    malaSize: practice.value.malaSize,
   }),
 )
 
-const malaSize = computed(() => practice.value.malaSize)
-
 const paceRows = computed(() => {
   if (!pace.value || pace.value.overdue || pace.value.complete) return []
-  const malas = (value) =>
-    malaSize.value && value !== null ? `${formatRate(value / malaSize.value)} ma` : '—'
-
   return [
     {
       label: 'Every day',
       count: formatRate(pace.value.perDay, { decimals: 0 }),
-      malas: malas(pace.value.perDay),
     },
     {
       label: 'On the days you practise',
@@ -253,18 +245,15 @@ const paceRows = computed(() => {
         pace.value.perActiveDay === null
           ? '—'
           : formatRate(pace.value.perActiveDay, { decimals: 0 }),
-      malas: malas(pace.value.perActiveDay),
       lead: true,
     },
     {
       label: 'Each week',
       count: formatRate(pace.value.perWeek, { decimals: 0 }),
-      malas: malas(pace.value.perWeek),
     },
     {
       label: 'Each month',
       count: formatRate(pace.value.perMonth, { decimals: 0 }),
-      malas: malas(pace.value.perMonth),
     },
   ]
 })
@@ -335,11 +324,6 @@ async function save() {
   font-size: 1.15rem;
   white-space: nowrap;
 }
-.ng-goal__row-malas {
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
 .ng-goal__row--lead {
   .ng-goal__row-label {
     font-weight: 500;

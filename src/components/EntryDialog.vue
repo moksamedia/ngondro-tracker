@@ -99,8 +99,6 @@ import { computed, ref, watch } from 'vue'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSettingsStore } from '../stores/settings-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
-import { countFromMalas, formatMalas } from '../domain/counting.js'
-import { formatCount } from '../domain/formatting.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -123,7 +121,6 @@ const open = computed({
 
 const modeOptions = [
   { label: 'Count', value: 'count' },
-  { label: 'Malas', value: 'malas' },
   { label: 'Counter', value: 'meter' },
 ]
 
@@ -149,9 +146,7 @@ watch(
           inputValue:
             props.entry.inputMode === 'meter'
               ? props.entry.meterReading
-              : props.entry.inputMode === 'malas'
-                ? props.entry.inputValue
-                : Math.abs(props.entry.count),
+              : Math.abs(props.entry.count),
           practiceDate: props.entry.practiceDate,
           durationMinutes: props.entry.durationMinutes,
           sessionLabel: props.entry.sessionLabel || '',
@@ -163,21 +158,12 @@ watch(
   { immediate: true },
 )
 
-const malaSize = computed(() => props.practice.malaSize || settingsStore.values.defaultMalaSize)
-
 const amountLabel = computed(() => {
-  if (form.value.inputMode === 'malas') return 'Malas'
   if (form.value.inputMode === 'meter') return 'Counter reading'
   return props.practice.unit || 'Count'
 })
 
-const amountHint = computed(() => {
-  const value = Number(form.value.inputValue)
-  if (!Number.isFinite(value) || value === 0) return ' '
-  if (form.value.inputMode === 'malas') return formatCount(countFromMalas(value, malaSize.value))
-  if (form.value.inputMode === 'meter') return ' '
-  return formatMalas(value, malaSize.value, { long: true })
-})
+const amountHint = computed(() => ' ')
 
 const valid = computed(() => {
   const value = Number(form.value.inputValue)
@@ -190,8 +176,7 @@ const valid = computed(() => {
 
 function resolvedCount() {
   const value = Number(form.value.inputValue)
-  const magnitude =
-    form.value.inputMode === 'malas' ? countFromMalas(value, malaSize.value) : Math.round(value)
+  const magnitude = Math.round(value)
   return form.value.isCorrection ? -Math.abs(magnitude) : magnitude
 }
 

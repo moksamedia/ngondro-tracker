@@ -17,7 +17,6 @@ import { VChart, chartTheme, formatCount, tooltipStyle } from './echarts.js'
 import { heatmapPieces, tintScale } from './colorScale.js'
 import { addDays } from '../../domain/dateUtils.js'
 import { formatLongDate } from '../../domain/formatting.js'
-import { formatMalas } from '../../domain/counting.js'
 
 const props = defineProps({
   /** Map of `YYYY-MM-DD` -> count. */
@@ -25,7 +24,6 @@ const props = defineProps({
   today: { type: String, required: true },
   color: { type: String, default: '#A3543D' },
   months: { type: Number, default: 12 },
-  malaSize: { type: Number, default: 108 },
   unit: { type: String, default: 'repetitions' },
   height: { type: Number, default: 190 },
 })
@@ -55,10 +53,7 @@ const option = computed(() => {
       // the actual number lives.
       formatter: (params) => {
         const [date, count] = params.value
-        const malas = props.malaSize
-          ? ` · ${formatMalas(count, props.malaSize, { long: true })}`
-          : ''
-        return `<div style="font-weight:500">${formatLongDate(date)}</div>${formatCount(count)} ${props.unit}${malas}`
+        return `<div style="font-weight:500">${formatLongDate(date)}</div>${formatCount(count)} ${props.unit}`
       },
     },
     visualMap: {

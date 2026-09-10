@@ -77,17 +77,6 @@
           </div>
           <div class="col-12 col-sm-6 col-md-3">
             <q-input
-              :model-value="values.defaultMalaSize"
-              outlined
-              dense
-              type="number"
-              inputmode="numeric"
-              label="Default mala size"
-              @update:model-value="(v) => save('defaultMalaSize', Number(v) || 108)"
-            />
-          </div>
-          <div class="col-12 col-sm-6 col-md-3">
-            <q-input
               :model-value="values.recentWindowDays"
               outlined
               dense

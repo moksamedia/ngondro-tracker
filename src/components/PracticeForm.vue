@@ -11,7 +11,7 @@
         <q-input v-model="form.name" outlined dense label="Name" autofocus />
 
         <div class="row q-col-gutter-sm q-mt-xs">
-          <div class="col-12 col-sm-7">
+          <div class="col-12">
             <q-select
               v-model="form.unit"
               :options="units"
@@ -23,17 +23,6 @@
               label="Unit"
               hint="What one repetition is called"
               @filter="filterUnits"
-            />
-          </div>
-          <div class="col-12 col-sm-5">
-            <q-input
-              v-model.number="form.malaSize"
-              outlined
-              dense
-              type="number"
-              inputmode="numeric"
-              label="Mala size"
-              hint="Blank to hide malas"
             />
           </div>
         </div>
@@ -167,7 +156,6 @@ const blank = () => ({
   name: '',
   description: '',
   unit: 'repetitions',
-  malaSize: settingsStore.values.defaultMalaSize,
   targetCount: settingsStore.values.defaultTargetCount,
   openingBalance: 0,
   startedOn: null,
@@ -200,7 +188,6 @@ async function save() {
       name: form.value.name,
       description: form.value.description || '',
       unit: form.value.unit || 'repetitions',
-      malaSize: form.value.malaSize || null,
       targetCount: form.value.targetCount || null,
       openingBalance: Math.trunc(Number(form.value.openingBalance) || 0),
       startedOn: form.value.startedOn || null,

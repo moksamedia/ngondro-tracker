@@ -191,7 +191,6 @@ export const usePracticeStore = defineStore('practice', () => {
     if (!_repos) return null
 
     const practice = practiceById.value.get(input.practiceId)
-    const malaSize = input.malaSize ?? practice?.malaSize ?? settingsStore.values.defaultMalaSize
     const occurredAt = input.occurredAt ?? toISOInstant(settingsStore.now)
     const practiceDate =
       input.practiceDate ||
@@ -203,7 +202,6 @@ export const usePracticeStore = defineStore('practice', () => {
         inputMode: input.inputMode || 'count',
         inputValue: input.inputValue,
         meterReading: input.meterReading,
-        malaSize,
         previousReading: null,
       })
 

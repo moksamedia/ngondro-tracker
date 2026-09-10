@@ -44,7 +44,6 @@
               :today="today"
               color="#6E5B48"
               unit="counts"
-              :mala-size="0"
               :height="200"
             />
           </section>

@@ -16,7 +16,6 @@ import { isLive, live, nowInstant, stampNew, stampTombstone, stampUpdate } from 
 
 export const DEFAULT_SETTINGS = Object.freeze({
   dayStartHour: 4,
-  defaultMalaSize: 108,
   defaultTargetCount: 111111,
   weekStart: 'monday',
   theme: 'auto',
@@ -66,7 +65,6 @@ export function createPracticesRepo(db) {
       unit: 'repetitions',
       targetCount: null,
       targetMinutes: null,
-      malaSize: DEFAULT_SETTINGS.defaultMalaSize,
       openingBalance: 0,
       color: '#A3543D',
       sortOrder: existing.length,

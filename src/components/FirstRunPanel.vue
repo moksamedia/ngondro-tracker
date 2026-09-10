@@ -3,8 +3,8 @@
     <h1 class="ng-title ng-firstrun__title">Set up your practices</h1>
     <p class="ng-muted ng-firstrun__lede">
       Start from a lineage preset or add practices yourself. Everything a preset creates is an
-      ordinary practice afterwards — names, counts, units and mala sizes are all editable, and you
-      can add or remove practices at any time.
+      ordinary practice afterwards — names, counts and units are all editable, and you can add or
+      remove practices at any time.
     </p>
 
     <div class="row q-col-gutter-md q-mt-sm">

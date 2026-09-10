@@ -39,7 +39,6 @@ async function seed() {
     name: 'Prostrations & Refuge',
     unit: 'prostrations',
     targetCount: 111111,
-    malaSize: 108,
     status: 'active',
     startedOn: '2025-01-01',
   })
@@ -303,14 +302,14 @@ describe('import', () => {
 })
 
 describe('CSV', () => {
-  /** Counts appear in both units, since that is how a practitioner reads them. */
-  it('exports entries with malas alongside counts', async () => {
+  /** Raw counts, in the practice's own unit. */
+  it('exports entries with their counts', async () => {
     const practice = await seed()
     const entries = await repos.entries.listAll()
     const csv = entriesToCsv(entries, [practice])
 
-    expect(csv.split('\n')[0]).toContain('practice,practiceDate,count,malas')
-    expect(csv).toContain('Prostrations & Refuge,2025-01-05,108,1 ma')
+    expect(csv.split('\n')[0]).toContain('practice,practiceDate,count,unit')
+    expect(csv).toContain('Prostrations & Refuge,2025-01-05,108,prostrations')
   })
 
   /** Tombstones never appear in a CSV — it is a view, not a backup. */

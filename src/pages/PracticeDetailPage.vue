@@ -34,12 +34,7 @@
             <div class="ng-figure ng-figure--xl q-mt-sm">
               {{ formatCount(aggregates.displayTotal) }}
             </div>
-            <div class="ng-muted ng-detail__target">
-              of {{ targetLabel }} {{ practice.unit }}
-              <template v-if="practice.malaSize">
-                · {{ formatMalas(aggregates.displayTotal, practice.malaSize, { long: true }) }}
-              </template>
-            </div>
+            <div class="ng-muted ng-detail__target">of {{ targetLabel }} {{ practice.unit }}</div>
 
             <div class="ng-detail__meta">
               <span class="ng-faint"> {{ formatCount(aggregates.remaining) }} remaining </span>
@@ -82,7 +77,6 @@
               :totals="aggregates.byDate"
               :today="today"
               :color="practice.color"
-              :mala-size="practice.malaSize || 0"
               :unit="practice.unit"
               :height="200"
             />
@@ -150,7 +144,6 @@ import BurnUpChart from '../components/charts/BurnUpChart.vue'
 import DailyBarsChart from '../components/charts/DailyBarsChart.vue'
 import CalendarHeatmap from '../components/charts/CalendarHeatmap.vue'
 import { formatCount, formatMediumDate, formatPercent } from '../domain/formatting.js'
-import { formatMalas } from '../domain/counting.js'
 
 const props = defineProps({
   id: { type: String, required: true },

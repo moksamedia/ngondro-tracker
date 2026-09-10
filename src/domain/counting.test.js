@@ -10,15 +10,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyMeterChain,
-  countFromMalas,
-  formatMalas,
-  malasFromCount,
   meterAnomalies,
   orderEntriesChronologically,
   quickAddOptions,
   recomputeMeterChain,
   resolveEntryCount,
-  splitMalas,
 } from './counting.js'
 
 const meter = (id, practiceDate, meterReading, occurredAt = null) => ({
@@ -31,52 +27,11 @@ const meter = (id, practiceDate, meterReading, occurredAt = null) => ({
   deletedAt: null,
 })
 
-describe('mala conversion', () => {
-  /** The default mala is 108 beads; some traditions count 100. */
-  it('converts malas to repetitions', () => {
-    expect(countFromMalas(3, 108)).toBe(324)
-    expect(countFromMalas(3, 100)).toBe(300)
-    expect(countFromMalas(1, 108)).toBe(108)
-  })
-
-  /** Half a mala is a real thing a practitioner logs. */
-  it('rounds fractional malas', () => {
-    expect(countFromMalas(2.5, 108)).toBe(270)
-    expect(countFromMalas(0.5, 111)).toBe(56)
-  })
-
-  /** A missing or nonsensical mala size falls back rather than producing NaN. */
-  it('falls back to 108 for an invalid mala size', () => {
-    expect(countFromMalas(1, 0)).toBe(108)
-    expect(countFromMalas(1, null)).toBe(108)
-    expect(countFromMalas(1, 'x')).toBe(108)
-  })
-
-  /** Counts display in both units wherever there is room. */
-  it('converts repetitions back to malas', () => {
-    expect(malasFromCount(324, 108)).toBe(3)
-    expect(malasFromCount(54, 108)).toBe(0.5)
-  })
-
-  /** Whole malas plus a remainder, which is how a practitioner reads a tally. */
-  it('splits a count into malas and remainder', () => {
-    expect(splitMalas(330, 108)).toMatchObject({ malas: 3, remainder: 6, negative: false })
-    expect(splitMalas(-330, 108)).toMatchObject({ malas: 3, remainder: 6, negative: true })
-  })
-
-  /** Display strings stay terse because they sit beside the raw number. */
-  it('formats malas for display', () => {
-    expect(formatMalas(324, 108, { long: true })).toBe('3 malas')
-    expect(formatMalas(330, 108, { long: true })).toBe('3 malas + 6')
-    expect(formatMalas(108, 108, { long: true })).toBe('1 mala')
-    expect(formatMalas(54, 108, { long: true })).toBe('54')
-    expect(formatMalas(0, 108)).toBe('0')
-  })
-
-  /** The quick-add row: one mala, five malas, a round hundred. */
-  it('offers quick-add shortcuts scaled to the mala size', () => {
-    expect(quickAddOptions(108).map((option) => option.count)).toEqual([108, 540, 100])
-    expect(quickAddOptions(100).map((option) => option.count)).toEqual([100, 500, 100])
+describe('quickAddOptions', () => {
+  /** Plain raw-count shortcuts: a correction, a sitting, a long one. */
+  it('offers raw count shortcuts', () => {
+    expect(quickAddOptions().map((option) => option.count)).toEqual([10, 100, 500])
+    expect(quickAddOptions().every((option) => option.inputMode === 'count')).toBe(true)
   })
 })
 
@@ -84,11 +39,6 @@ describe('resolveEntryCount', () => {
   /** Plain count mode passes the typed value through. */
   it('passes a plain count through', () => {
     expect(resolveEntryCount({ inputMode: 'count', inputValue: 250 })).toBe(250)
-  })
-
-  /** Mala mode multiplies by the practice's mala size, not a global default. */
-  it('multiplies mala input by the practice mala size', () => {
-    expect(resolveEntryCount({ inputMode: 'malas', inputValue: 3, malaSize: 100 })).toBe(300)
   })
 
   /** Meter mode is the difference against the previous reading. */
@@ -232,7 +182,7 @@ describe('recomputeMeterChain', () => {
   })
 
   /** Non-meter entries are untouched by the chain. */
-  it('leaves count and mala entries alone', () => {
+  it('leaves plain count entries alone', () => {
     const entries = [
       {
         id: 'x',

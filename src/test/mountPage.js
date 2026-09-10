@@ -90,7 +90,6 @@ export async function seedPractice(
     name,
     unit: 'prostrations',
     targetCount: 111111,
-    malaSize: 108,
     status: 'active',
     startedOn: '2025-05-01',
     color: '#A3543D',

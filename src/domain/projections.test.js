@@ -30,7 +30,6 @@ const practice = (overrides = {}) => ({
   kind: 'counted',
   unit: 'prostrations',
   targetCount: 111111,
-  malaSize: 108,
   openingBalance: 0,
   startedOn: '2025-01-01',
   ...overrides,
@@ -177,7 +176,7 @@ describe('openingBalance', () => {
 
 describe('corrections', () => {
   /**
-   * Counts get adjusted — miscounted malas, or a teacher's instruction that
+   * Counts get adjusted — a miscount, or a teacher's instruction that
    * something does not count. Displayed progress must clamp at zero rather
    * than showing a practitioner a negative accumulation.
    */
@@ -505,18 +504,6 @@ describe('requiredPace', () => {
       consistency: 0,
     })
     expect(pace.perActiveDay).toBe(null)
-  })
-
-  /** Each figure is rendered in malas alongside the raw count. */
-  it('reports each figure in malas as well as counts', () => {
-    const pace = requiredPace({
-      remaining: 3240,
-      today: '2025-01-01',
-      targetDate: '2025-01-11',
-      consistency: 1,
-      malaSize: 108,
-    })
-    expect(pace.malas.perDay).toBeCloseTo(3)
   })
 
   /**

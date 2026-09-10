@@ -13,7 +13,6 @@ export async function seedFromPreset(repos, presetId, options = {}) {
   const existing = await repos.practices.all()
   const drafts = practicesFromPreset(presetId, {
     defaultTargetCount: options.defaultTargetCount ?? null,
-    defaultMalaSize: options.defaultMalaSize ?? 108,
     startingSortOrder: existing.length,
     usedColors: existing.map((practice) => practice.color),
   })
