@@ -12,13 +12,20 @@ no network calls.
 |---|---|---|
 | Framework | Quasar (Vue 3 + Vite + Pinia) | Matches the existing Food Diary / goals projects; QTable, QDate, QInput are strong for data-entry UIs; dark mode built in |
 | Build targets | SPA + PWA (`quasar build -m pwa`) | Installable, works fully offline |
-| Storage | IndexedDB via **Dexie** | Promise-based, versioned migrations, compound indexes; raw IndexedDB is not worth hand-rolling |
+| Local store | IndexedDB via **Dexie** | The client is the working copy; promise-based, versioned migrations, compound indexes |
+| Server | **Cloudflare Workers + D1** | D1 is SQLite, so the migration model carries over; one Worker serves both the built app and the sync API from one origin, so there is no CORS; nothing sleeps or pauses |
+| Sync | **Hand-rolled**, see §7 | One writer means the hard part of sync is absent; no vendor and no pricing page across a practice that runs for years |
 | Charts | **ECharts** via `vue-echarts` | Native `calendar` coordinate system for the practice heatmap, which is the single most apt chart here |
 | Testing | Vitest | Already used in Food Diary |
-| Hosting | Static files anywhere | No server to run or secure |
 
-Do **not** add a backend, an ORM, authentication, or any remote API. All data
-lives in the browser.
+The application is **local-first**. Every read and write goes to the local
+Dexie database and returns immediately. The server is a sync and backup target,
+never a dependency of the running UI. The app must launch, log counts, edit
+entries, delete entries and render every chart with the network off and the
+server unreachable. A sync failure is an ordinary condition, not an error state.
+
+Do not add an ORM, user accounts, or a login screen. This is a single-user
+application; §7 covers how a device is authorised.
 
 ### Project layout
 
@@ -31,15 +38,23 @@ src/
     counting.js            # mala conversion, meter-reading deltas
     practiceDay.js         # day-boundary resolution
     projections.js         # rates, ETA, required pace, on-track status
+    merge.js               # conflict resolution: last-write-wins, delete-wins
     dateUtils.js
   infrastructure/
     db/                    # Dexie instance, schema versions, repositories
-    backup/                # export, import, auto-backup, file handles
+    sync/                  # push/pull client, watermark, dirty queue
+    backup/                # export, import, file handles
   stores/                  # Pinia
   components/
   pages/
   layouts/
   router/
+
+server/                    # Cloudflare Worker
+  index.js                 # routes: /api/changes, static asset serving
+  migrations/              # numbered .sql, applied with wrangler d1 migrations
+  schema.sql
+wrangler.toml
 ```
 
 **Architectural rule:** every calculation in §5 lives in `src/domain/` as a
@@ -47,6 +62,9 @@ pure function taking plain objects and returning plain objects. No database
 access, no Vue reactivity, no `Date.now()` reached for internally — pass
 `today` in as an argument so tests can pin it. The projection math is the part
 most likely to be subtly wrong, so it must be the part that is easiest to test.
+
+The same rule binds `merge.js`. Conflict resolution takes two plain records and
+returns one. It never touches Dexie, the network, or the clock.
 
 ---
 
@@ -86,12 +104,41 @@ Dexie schema, version 1:
 
 ```js
 db.version(1).stores({
-  practices: 'id, sortOrder, status',
-  entries:   'id, practiceId, practiceDate, [practiceId+practiceDate], createdAt',
-  goals:     'id, practiceId, active',
+  practices: 'id, sortOrder, status, dirty',
+  entries:   'id, practiceId, practiceDate, [practiceId+practiceDate], createdAt, dirty',
+  goals:     'id, practiceId, active, dirty',
   settings:  'key',
+  syncState: 'key',   // lastSyncedSeq, lastSyncAt, deviceId, token
 })
 ```
+
+### Sync fields, on every replicated table
+
+`practices`, `entries` and `goals` each carry these in addition to their own
+columns. They are not optional and they are not added later.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | uuid | client-generated with `crypto.randomUUID()`, never a server sequence |
+| `updatedAt` | ISO 8601 UTC | bumped on every local write; used only for conflict resolution |
+| `deletedAt` | ISO 8601 UTC \| null | **the only delete**; a tombstone is a normal row with this set |
+| `serverSeq` | int \| null | assigned by the server, null until first pushed |
+| `dirty` | 0 \| 1 | local write not yet accepted by the server |
+
+Three rules follow, and they bind the whole application:
+
+1. **Nothing is ever hard-deleted**, on the client or the server. Deleting sets
+   `deletedAt`, bumps `updatedAt`, and marks the row dirty.
+2. **Every read filters `deletedAt == null`**, and that filter lives in the
+   repository layer rather than in individual queries or components. If it lives
+   at the call site, a deleted entry will surface in a chart six months from now.
+3. **Tombstones are retained permanently.** Do not build purging. For one
+   practitioner the volume is negligible, and purging risks resurrecting rows on
+   a device that has been offline a long time.
+
+Deleting a practice cascades by tombstoning its entries and goals individually,
+each with its own `updatedAt`, so the deletion replicates row by row rather than
+depending on the client to re-derive the cascade.
 
 ### practices
 
@@ -161,6 +208,9 @@ Key/value rows: `dayStartHour` (default 4), `defaultMalaSize` (108),
 `defaultTargetCount` (111111), `weekStart` (monday), `theme`,
 `recentWindowDays` (30), `ewmaHalfLifeDays` (21), `lastBackupAt`,
 `backupDirHandle`.
+
+`syncState` is a separate table and is **local only**. It never replicates.
+It holds `lastSyncedSeq`, `lastSyncAt`, `deviceId` and the pairing token.
 
 ---
 
@@ -330,10 +380,148 @@ backup controls from §7.
 
 ---
 
-## 7. Backup and durability
+## 7. Sync
 
-Client-side storage means the browser owns the data, and browsers discard data.
-Treat this as a core feature, not a Settings afterthought.
+Local-first with a hand-rolled sync loop. The client is the working copy and is
+always authoritative for its own writes. The server exists to move changes
+between devices and to hold a durable copy.
+
+The server is authoritative for **ordering only**. It assigns a monotonic
+sequence number to every accepted write. It never arbitrates content beyond the
+merge rules below.
+
+### Authorising a device
+
+Single user, so there are no accounts and no login screen. Generate one long
+random token, store it as a Worker secret, and require it as a bearer token on
+every request. The client keeps it in `syncState`.
+
+Settings displays the token and offers it as a QR code. Pairing a second device
+means scanning or pasting it once. That is the entire auth model. Do not build
+a users table.
+
+### Watermark
+
+The client stores `lastSyncedSeq`. A pull asks for everything the server has
+accepted since that sequence.
+
+The watermark is a **server-assigned sequence, never a timestamp**. This is the
+point of the design. A timestamp watermark keyed to client clocks means a device
+with a skewed clock either wins every conflict forever or loses every one, and
+the failure is invisible until data is already wrong.
+
+### Protocol
+
+```
+GET /api/changes?since=<seq>
+Authorization: Bearer <token>
+
+200 {
+  "seq": 1487,
+  "practices": [ ...full rows... ],
+  "entries":   [ ...full rows... ],
+  "goals":     [ ...full rows... ]
+}
+```
+
+```
+POST /api/changes
+Authorization: Bearer <token>
+{
+  "practices": [...], "entries": [...], "goals": [...]    // dirty rows only
+}
+
+200 {
+  "seq": 1502,
+  "applied":   ["<id>", ...],
+  "conflicts": [ { "table": "entries", "id": "<id>", "server": { ...row... } } ]
+}
+```
+
+Tombstones travel as **complete rows with `deletedAt` set**, not as bare
+identifiers. Sending only ids is the more common design and is cheaper on the
+wire, but it forces a second code path in the merge and it discards the
+`updatedAt` needed to resolve a delete racing an edit. Rows here are small and
+the traffic is one person's, so uniformity is worth more than bytes.
+
+### Merge rules
+
+Pure, in `src/domain/merge.js`, and tested before the network code is written:
+
+```
+mergeRecord(local, remote):
+  if !local                                 -> remote
+  if remote.deletedAt && !local.deletedAt   -> remote     // delete wins
+  if local.deletedAt  && !remote.deletedAt  -> local      // delete wins
+  if remote.updatedAt > local.updatedAt     -> remote
+  else                                      -> local
+```
+
+**Delete wins over a newer edit.** One device editing an entry while another
+deletes it is close to hypothetical for a single user, but the rule must be
+written down and tested rather than left to whichever branch happens to run.
+Predictable beats clever.
+
+The server applies the same function. On push, a row whose stored `updatedAt` is
+newer than the incoming one is rejected and returned in `conflicts` with the
+server's version attached.
+
+### Clock skew
+
+`updatedAt` is client wall-clock and is used **only** for conflict resolution.
+Ordering and the watermark come from `serverSeq`.
+
+The server clamps any incoming `updatedAt` to no more than a few minutes ahead
+of its own clock. Without the clamp, one device with a badly wrong clock wins
+every conflict from then on, including ones years in the future.
+
+### The sync cycle
+
+1. Push dirty rows.
+2. Apply returned conflicts, overwriting local.
+3. Clear `dirty` and store `serverSeq` on applied rows.
+4. Pull with `since = lastSyncedSeq`.
+5. Merge pulled rows, skipping any row still marked dirty locally.
+6. Set `lastSyncedSeq` to the returned `seq`.
+
+Pull must be idempotent: replaying the same response twice changes nothing.
+Advance the watermark only after the merge has committed, so an interrupted sync
+resumes rather than skips.
+
+Run the cycle on launch, on regaining connectivity, after a local write with a
+short debounce, and on a slow timer. Never block the UI on it. Never show a
+modal on failure. Surface it as a quiet "last synced" line in Settings, with a
+pending-changes count.
+
+### Server storage
+
+D1 tables mirror the client tables, plus `seq INTEGER` on each replicated table
+and a single-row counter that issues sequence numbers. Increment the counter and
+stamp the rows in the same batch, so a partial push cannot leave a gap that a
+watermark would step over.
+
+Use numbered `.sql` migrations under `server/migrations/`, applied with
+`wrangler d1 migrations`. Same model as the `schema_migrations` table in Food
+Diary.
+
+### Out of scope
+
+Realtime push, websockets, multi-user access, per-field merging, operational
+transforms, CRDTs. One writer makes all of it unnecessary. Do not add a sync
+library.
+
+---
+
+## 8. Backup and durability
+
+**Sync is not backup.** Sync faithfully replicates whatever happened, including
+a bad migration, a tombstone bug, or an accidental mass delete. Once that
+propagates, every device agrees on the damage. Periodic snapshots that nothing
+can write back over are the only defence, and they are the reason this section
+exists even though §7 already copies data off the device.
+
+Browsers also discard data on their own. Treat all of the following as core
+features, not Settings afterthoughts.
 
 1. Call `navigator.storage.persist()` on first run and surface the granted or
    denied state in Settings. Without this Safari will evict the database after
@@ -352,12 +540,16 @@ Treat this as a core feature, not a Settings afterthought.
 Import must be idempotent on `id` and must never silently drop rows. Prompt on
 collision.
 
-Client-generated UUIDs, `updatedAt`, and soft deletes are already in the schema
-so that device sync remains possible later. Do not build sync now.
+Snapshot the server too. `wrangler d1 export` produces a plain SQL dump; run it
+on a schedule and keep the output somewhere the Worker cannot reach.
+
+Restoring from a snapshot means clearing `serverSeq` and `lastSyncedSeq` so the
+restored rows re-push as fresh writes rather than being treated as already
+synced and skipped.
 
 ---
 
-## 8. Design and tone
+## 9. Design and tone
 
 The application should feel like a practice journal, not a fitness tracker.
 Quiet typography, generous spacing, restrained colour, comfortable in dark mode.
@@ -374,21 +566,32 @@ Progress is stated plainly: the number, the target, the estimate, the pace.
 
 ---
 
-## 9. Build order
+## 10. Build order
 
-1. Dexie schema, repositories, settings, seed presets
+1. Dexie schema **including the §3 sync fields**, repositories with tombstone
+   filtering built in, settings, seed presets
 2. Practice CRUD and the practices management page
 3. Entry logging: quick add, mala mode, meter mode, backdating, corrections
 4. `src/domain/projections.js` with its full test suite, ahead of any chart work
 5. Practice detail: statistics, entries table, goal editor, what-if slider
 6. Charts: burn-up, daily bars, calendar heatmap
 7. Overview: cards, combined chart, today panel
-8. Export, import, auto-backup, persistent storage request
-9. PWA polish: offline shell, install prompt, icons
+8. Export, import, persistent storage request
+9. `src/domain/merge.js` and its tests, then the Worker, the D1 schema, the
+   `/api/changes` endpoints, and the client sync loop
+10. PWA polish: offline shell, install prompt, icons
+
+Sync lands late but its schema lands first. The fields in §3 must be present
+from step 1, because retrofitting `deletedAt` onto a table that has already
+been hard-deleting rows means the deletions are simply gone.
+
+Write `merge.js` and its tests before any network code. It is the piece that
+silently corrupts data when wrong, and it is fully testable with two plain
+objects and no server.
 
 ---
 
-## 10. Tests
+## 11. Tests
 
 Unit-test the domain layer thoroughly. These cases in particular:
 
@@ -403,6 +606,22 @@ Unit-test the domain layer thoroughly. These cases in particular:
 - Changing the device timezone does not move existing entries between days
 - Import of a previously exported file is a no-op
 
+And for the merge and sync layer:
+
+- A remote delete beats a local edit with a newer `updatedAt`, and the reverse
+- A row with a newer `updatedAt` wins when neither side is deleted
+- A locally dirty row is not clobbered by a pull that contains an older version
+- Applying the same pull response twice leaves the database unchanged
+- The watermark advances only after a merge commits; an interrupted pull resumes
+- Applying a tombstone removes the row from every repository query, not just the
+  one that fetched it
+- Deleting a practice tombstones its entries and goals, and each replicates
+- A client claiming an `updatedAt` far in the future is clamped and does not win
+  every subsequent conflict
+- Two simulated devices, each writing offline, converge to identical state after
+  a push and pull on both
+- A push rejected for conflict leaves the local row dirty and retryable
+
 ---
 
 ## Decisions still open
@@ -414,3 +633,5 @@ Marked for Andrew — the build can proceed on the defaults given.
 3. **Combined refuge and prostrations, or separate practices?** Defaulting to a single combined practice in presets that pair them, since they are counted together.
 4. **Timed practices in v1?** The schema carries `kind: 'timed'`. Building counted practices first and treating timed as a stretch item.
 5. **Is a session concept needed?** Currently duration lives on the entry and there is no separate session entity. Simpler, and sufficient unless you want multiple counts attached to one sitting.
+6. **How does a second device get paired?** Defaulting to a token shown in Settings, copyable as text and as a QR code. The alternative is a short-lived pairing code, which is more work for one user.
+7. **Where do server snapshots go?** `wrangler d1 export` is specified in §8, but nothing schedules it yet. Defaulting to a manual step until you say where the dumps should land.
