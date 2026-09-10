@@ -248,6 +248,22 @@ describe('SettingsPage', () => {
     expect(wrapper.text()).not.toContain('replaced by newer versions')
   })
 
+  /**
+   * §8's restore step has to be reachable. Clearing the sync markers is what
+   * stops restored rows being treated as already synced and skipped — the
+   * capability existing in the store is no use if nothing can call it.
+   */
+  it('offers the re-send control once a device is paired', async () => {
+    await harness.repos.syncState.setMany({ token: 'a-token', enabled: true })
+    await harness.syncStore.initialise()
+
+    const wrapper = mountPage(SettingsPage, harness)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(wrapper.text()).toContain('Re-send everything to the server')
+    expect(wrapper.text()).toContain('restored rows still look')
+  })
+
   /** Settings renders every section, including the storage warning. */
   it('renders practice, storage, backup and sync sections', async () => {
     const wrapper = mountPage(SettingsPage, harness)

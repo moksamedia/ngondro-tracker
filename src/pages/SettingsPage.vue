@@ -306,6 +306,23 @@
           />
         </div>
 
+        <div class="ng-settings__reset">
+          <q-btn
+            flat
+            dense
+            no-caps
+            size="sm"
+            label="Re-send everything to the server"
+            :disable="!syncStore.configured"
+            @click="confirmResync"
+          />
+          <p class="ng-settings__hint ng-settings__hint--wide">
+            After restoring this device from a backup, the restored rows still look already-sent, so
+            the server would never receive them. This marks every row unsent so they push again as
+            fresh writes. Safe at any time — it sends more than necessary, never less.
+          </p>
+        </div>
+
         <p v-if="syncStore.state.lastSyncError" class="ng-faint ng-settings__hint">
           Last attempt: {{ syncStore.state.lastSyncError.message }}
         </p>
@@ -636,6 +653,31 @@ async function toggleQr() {
   }
 }
 
+/**
+ * §8's restore step. Clearing `serverSeq` and `lastSyncedSeq` is what stops
+ * restored rows being treated as already synced and skipped — without it a
+ * restore is silently invisible to every other device.
+ */
+function confirmResync() {
+  $q.dialog({
+    title: 'Re-send everything?',
+    message:
+      'Every practice, entry and target on this device will be marked unsent and pushed ' +
+      'again on the next sync. Nothing is deleted and nothing is overwritten — where the ' +
+      'server already holds a newer version of a row, that version still wins.',
+    ok: { label: 'Re-send', color: 'primary', unelevated: true, noCaps: true },
+    cancel: { label: 'Cancel', flat: true, noCaps: true },
+  }).onOk(async () => {
+    await syncStore.resetMarkers()
+    syncStore.requestSync('manual')
+    $q.notify({
+      message: `${syncStore.pending} rows queued to re-send.`,
+      color: 'grey-9',
+      textColor: 'white',
+    })
+  })
+}
+
 async function copyToken() {
   try {
     await navigator.clipboard.writeText(syncStore.state.token || '')
@@ -709,6 +751,12 @@ function notifyError(error) {
   .q-btn {
     flex: none;
   }
+}
+
+.ng-settings__reset {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ng-grid);
 }
 
 .ng-settings__sync-state {

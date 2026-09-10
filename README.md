@@ -98,23 +98,159 @@ Merge rules, in order: a delete beats an edit in both directions, then newer
 pull. The pull is idempotent and the watermark advances only after the merge
 commits, so an interrupted sync resumes rather than skips.
 
-### Deploying the server
+## Setting up the server
+
+The server is optional. The application is fully usable without it — it only
+exists to move changes between devices and to hold a durable copy. Skip this
+entirely if you only ever use one device, and come back to it when that stops
+being true.
+
+What gets deployed is one Cloudflare Worker with a D1 database attached. The
+same Worker serves both the built application and the sync API, which is why
+there is no CORS to configure and nothing to keep in step between two
+deployments.
+
+### Before you start
+
+A Cloudflare account (the free tier is enough — one practitioner's data is
+nowhere near the D1 storage limit or the Workers request limit), and:
 
 ```bash
-npx wrangler d1 create ngondro          # paste the id into wrangler.toml
-npm run db:migrate                      # or db:migrate:local
-head -c 32 /dev/urandom | base64        # generate a token
-npx wrangler secret put SYNC_TOKEN      # paste it
-npm run build:pwa && npm run server:deploy
+npx wrangler login
 ```
 
-One Worker serves the built application and the API from one origin, so there
-is no CORS. Paste the token into Settings on each device, or scan the QR code
-there. That is the entire auth model — there are no accounts. Treat the token
+That opens a browser once and stores the credential. Everything below assumes
+you are in the project directory.
+
+### 1. Create the database
+
+```bash
+npx wrangler d1 create ngondro
+```
+
+It prints a `database_id`. Open `wrangler.toml` and paste it over
+`REPLACE_WITH_D1_DATABASE_ID`. Every remote command fails with a confusing
+error until you do this, so do it now rather than later.
+
+### 2. Create the tables
+
+```bash
+npm run db:migrate
+```
+
+This applies `server/migrations/*.sql` to the remote database and records what
+it applied, so it is safe to re-run — it skips migrations already in place.
+
+There is a separate local database for development, and it needs its own run:
+
+```bash
+npm run db:migrate:local
+```
+
+The local one lives in `.wrangler/state/` and is gitignored. The two never talk
+to each other.
+
+### 3. Set the pairing token
+
+This one token is the entire auth model. There are no accounts and no login
+screen — anyone holding it can read and write your practice record, so treat it
 like a password.
 
-For local development, put the token in `.dev.vars` (gitignored) and run
-`npm run server:dev` alongside `npm run dev`; the dev server proxies `/api`.
+```bash
+openssl rand -base64 32          # generate one; copy the output
+npx wrangler secret put SYNC_TOKEN
+```
+
+Paste it when prompted. It must be a **secret**, not a `var` in
+`wrangler.toml` — a `var` would be committed to the repository in plain text.
+
+### 4. Build and deploy
+
+```bash
+npm run build:pwa
+npm run server:deploy
+```
+
+The build must come first: `wrangler.toml` points the assets binding at
+`dist/pwa`, and deploying (or running `wrangler dev`) fails outright if that
+directory does not exist yet.
+
+Wrangler prints the deployed URL, something like
+`https://ngondro.<your-subdomain>.workers.dev`. That is now both the
+application and the API.
+
+### 5. Check it works
+
+```bash
+curl https://ngondro.<your-subdomain>.workers.dev/api/health \
+  -H "Authorization: Bearer <your token>"
+```
+
+Expect `{"ok":true,"seq":0}`. `seq` is the sequence counter and stays 0 until
+the first write lands.
+
+Without the header, or with the wrong token, you should get `401`. If you get
+`503` instead, `SYNC_TOKEN` was never set and the server is failing closed
+rather than open — go back to step 3.
+
+### 6. Pair your devices
+
+Open the deployed URL, go to **Settings → Sync**, and:
+
+- **Leave "Server address" empty.** The app is being served by the same Worker
+  that answers `/api`, so relative paths are correct. Only fill this in if you
+  are running the client somewhere else — a local `npm run dev`, say — in which
+  case put the full `https://…workers.dev` URL in.
+- Paste the token into "Pairing token" and switch sync on.
+
+On a second device, open the same URL and either paste the token again or use
+**Show code** on the first device and scan the QR. Settings will show "Last
+synced" and a count of unsent changes.
+
+### Running it locally
+
+Two processes, because the app and the Worker are served separately in
+development:
+
+```bash
+echo 'SYNC_TOKEN=local-dev-token' > .dev.vars   # gitignored
+npm run build:pwa                               # once, so wrangler will start
+npm run server:dev                              # Worker + local D1 on :8787
+npm run dev                                     # app on :9200
+```
+
+The Quasar dev server proxies `/api` to `127.0.0.1:8787`, so leave "Server
+address" empty here too.
+
+### Snapshotting the server
+
+Sync is not backup, and that applies to the server copy as much as the client
+one. `wrangler d1 export` produces a plain SQL dump:
+
+```bash
+npm run db:export -- ngondro-$(date +%F).sql
+```
+
+Keep the output somewhere the Worker cannot reach. Nothing schedules this yet —
+it is a manual step until you decide where the dumps should live.
+
+If you ever restore the server from one of these, use **Settings → Sync →
+Re-send everything to the server** on each device. A restored server has no
+record of what it already received, while the clients still believe everything
+was sent — so without this the restored gap is never refilled and nobody
+notices.
+
+### If something goes wrong
+
+| Symptom | Cause |
+| --- | --- |
+| `wrangler dev` exits saying the assets directory does not exist | `npm run build:pwa` has not been run |
+| Every remote command errors oddly | `database_id` is still the placeholder in `wrangler.toml` |
+| `/api/health` returns `503` | `SYNC_TOKEN` secret was never set |
+| `/api/health` returns `401` | Wrong token, or the `Authorization: Bearer` header is missing |
+| Settings says "Not paired with a server" | No token entered on this device |
+| Sync is on but nothing moves | Check the "Last synced" line in Settings — failures are recorded quietly there by design, never as a popup |
+| `no such table` from the API | Migrations were applied locally but not remotely, or the reverse |
 
 ## Backup
 
