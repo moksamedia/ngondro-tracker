@@ -1,0 +1,178 @@
+// @vitest-environment happy-dom
+/**
+ * Page smoke tests.
+ *
+ * Rationale: these pages are the seam where the pure domain layer, the
+ * repositories and three stores meet, and every mistake in that seam — a
+ * computed that moved, a prop whose shape changed, a helper that now returns
+ * null where it used to return zero — compiles cleanly and only fails when a
+ * person opens the page. Mounting each one against a real in-memory database
+ * is the cheapest way to find that out.
+ *
+ * These are deliberately shallow: they assert that a page assembles and shows
+ * the right headline numbers, not how it looks. The arithmetic behind those
+ * numbers is tested properly in `domain/projections`.
+ */
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createHarness, mountPage, seedPractice } from './mountPage.js'
+import OverviewPage from '../pages/OverviewPage.vue'
+import PracticesPage from '../pages/PracticesPage.vue'
+import PracticeDetailPage from '../pages/PracticeDetailPage.vue'
+import SettingsPage from '../pages/SettingsPage.vue'
+
+let harness
+
+beforeEach(async () => {
+  harness = await createHarness()
+})
+
+afterEach(async () => {
+  await harness.db.delete()
+  vi.restoreAllMocks()
+})
+
+describe('OverviewPage', () => {
+  /** A first run offers the presets rather than an empty dashboard. */
+  it('offers the lineage presets when nothing exists yet', async () => {
+    const wrapper = mountPage(OverviewPage, harness)
+    const text = wrapper.text()
+    expect(text).toContain('Set up your practices')
+    expect(text).toContain('Longchen Nyingtik')
+    expect(text).toContain('Karma Kagyu')
+    // The disclaimer is not optional: the application takes no position.
+    expect(text).toContain('follow your own teacher')
+  })
+
+  /** With practices present it shows the cards, totals and quick add. */
+  it('shows a card per practice with its total against target', async () => {
+    await seedPractice(harness.repos, { days: 40, count: 108 })
+    await harness.practiceStore.loadAll()
+
+    const wrapper = mountPage(OverviewPage, harness)
+    const text = wrapper.text()
+
+    expect(text).toContain('Prostrations & Refuge')
+    expect(text).toContain('4,320') // 40 days x 108
+    expect(text).toContain('111,111')
+    expect(text).toContain('Log a session')
+    expect(text).toContain('Today')
+  })
+
+  /**
+   * The confidence guard has to survive the trip through the UI: a practice
+   * with too little history shows the message, not a date.
+   */
+  it('suppresses an estimate when there is not enough history', async () => {
+    await seedPractice(harness.repos, { days: 3, count: 108, startedOn: '2025-06-09' })
+    await harness.practiceStore.loadAll()
+
+    const wrapper = mountPage(OverviewPage, harness)
+    expect(wrapper.text()).toContain('Not enough history yet')
+  })
+
+  /** ...and shows one once there is. */
+  it('shows an estimated completion once there is enough history', async () => {
+    await seedPractice(harness.repos, { days: 40, count: 900 })
+    await harness.practiceStore.loadAll()
+
+    const wrapper = mountPage(OverviewPage, harness)
+    const text = wrapper.text()
+    expect(text).not.toContain('Not enough history yet')
+    expect(text).toContain('Estimated completion')
+    // A range, never a bare date.
+    expect(text).toMatch(/at your (recent pace|pace)/)
+  })
+})
+
+describe('PracticesPage', () => {
+  /** The management table lists every practice with its settings. */
+  it('lists practices with target, unit and mala size', async () => {
+    await seedPractice(harness.repos, { days: 5 })
+    await harness.practiceStore.loadAll()
+
+    const wrapper = mountPage(PracticesPage, harness)
+    const text = wrapper.text()
+    expect(text).toContain('Prostrations & Refuge')
+    expect(text).toContain('111,111')
+    expect(text).toContain('prostrations')
+    expect(text).toContain('108')
+  })
+
+  /** An empty list says so rather than rendering an empty table. */
+  it('says so when there are no practices', () => {
+    expect(mountPage(PracticesPage, harness).text()).toContain('No practices yet')
+  })
+})
+
+describe('PracticeDetailPage', () => {
+  /** The detail page assembles header, stats, goal editor and entries. */
+  it('renders the full practice record', async () => {
+    const practice = await seedPractice(harness.repos, { days: 40, count: 108 })
+    await harness.practiceStore.loadAll()
+
+    const wrapper = mountPage(PracticeDetailPage, harness, { id: practice.id })
+    const text = wrapper.text()
+
+    expect(text).toContain('Prostrations & Refuge')
+    expect(text).toContain('4,320')
+    expect(text).toContain('Consistency')
+    expect(text).toContain('Target date')
+    expect(text).toContain('Entries')
+    expect(text).toContain('Accumulation against target')
+  })
+
+  /**
+   * `openingBalance` counts toward the displayed total and is named as
+   * excluded from the rates — the distinction has to reach the user, not just
+   * the arithmetic.
+   */
+  it('shows an opening balance in the total and labels it as excluded from rates', async () => {
+    const practice = await seedPractice(harness.repos, { days: 40, count: 108, openingBalance: 40000 })
+    await harness.practiceStore.loadAll()
+
+    const wrapper = mountPage(PracticeDetailPage, harness, { id: practice.id })
+    const text = wrapper.text()
+    expect(text).toContain('44,320') // 40,000 + 4,320
+    expect(text).toContain('Opening balance')
+    expect(text).toContain('excluded from every rate')
+  })
+
+  /** A deleted or unknown practice does not throw. */
+  it('handles a practice that no longer exists', () => {
+    const wrapper = mountPage(PracticeDetailPage, harness, { id: 'does-not-exist' })
+    expect(wrapper.text()).toContain('no longer exists')
+  })
+
+  /** Corrections show but never drive the displayed total below zero. */
+  it('clamps displayed progress at zero after a large correction', async () => {
+    const practice = await seedPractice(harness.repos, { days: 2, count: 100 })
+    await harness.repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-05-03',
+      count: -5000,
+      kind: 'correction'
+    })
+    await harness.practiceStore.loadAll()
+
+    const wrapper = mountPage(PracticeDetailPage, harness, { id: practice.id })
+    expect(wrapper.text()).not.toContain('−4,800')
+    expect(wrapper.find('.ng-figure--xl').text()).toBe('0')
+  })
+})
+
+describe('SettingsPage', () => {
+  /** Settings renders every section, including the storage warning. */
+  it('renders practice, storage, backup and sync sections', async () => {
+    const wrapper = mountPage(SettingsPage, harness)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const text = wrapper.text()
+
+    expect(text).toContain('Day starts at')
+    expect(text).toContain('Storage on this device')
+    expect(text).toContain('Backup')
+    expect(text).toContain('Sync')
+    expect(text).toContain('never been backed up')
+    expect(text).toContain('Not paired with a server')
+  })
+})
