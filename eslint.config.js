@@ -33,7 +33,12 @@ export default [
     rules: {
       'prefer-promise-reject-errors': 'off',
       'no-debugger': process.env.NODE_ENV === 'production' ? 'error' : 'off',
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }]
+      // `const { dirty, serverSeq, ...row } = x` is the idiomatic way to omit
+      // keys, and the omitted names are not dead code.
+      'no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', caughtErrors: 'none', ignoreRestSiblings: true }
+      ]
     }
   },
 

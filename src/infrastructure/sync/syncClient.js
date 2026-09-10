@@ -12,7 +12,7 @@
  */
 
 import { REPLICATED_TABLES } from '../db/db.js'
-import { clampIncoming, mergeBatch } from '../../domain/merge.js'
+import { mergeBatch } from '../../domain/merge.js'
 import { newId, nowInstant } from '../db/record.js'
 
 export class SyncDisabledError extends Error {}

@@ -1,0 +1,239 @@
+/**
+ * Export, import and CSV.
+ *
+ * Sync is not backup. Sync faithfully replicates whatever happened, including
+ * a bad migration, a tombstone bug or an accidental mass delete — and once
+ * that propagates, every device agrees on the damage. Periodic snapshots that
+ * nothing can write back over are the only defence.
+ *
+ * Snapshots include tombstones. A backup that dropped them would resurrect
+ * every deleted row on restore, which is the failure mode this whole section
+ * exists to avoid.
+ */
+
+import { ALL_TABLES, EXPORT_SCHEMA_VERSION, REPLICATED_TABLES } from '../db/db.js'
+import { mergeRecord } from '../../domain/merge.js'
+import { nowInstant } from '../db/record.js'
+import { formatMalas } from '../../domain/counting.js'
+
+export const EXPORT_APP = 'ngondro-tracker'
+
+/**
+ * Every table, verbatim, tombstones included.
+ *
+ * `syncState` is deliberately absent: it describes this device, not the
+ * practice record, and restoring one device's watermark onto another would
+ * make it skip everything the server already holds.
+ */
+export async function exportSnapshot (db) {
+  const snapshot = {
+    app: EXPORT_APP,
+    schemaVersion: EXPORT_SCHEMA_VERSION,
+    exportedAt: nowInstant()
+  }
+  for (const table of ALL_TABLES) {
+    snapshot[table] = await db[table].toArray()
+  }
+  snapshot.counts = Object.fromEntries(ALL_TABLES.map((table) => [table, snapshot[table].length]))
+  return snapshot
+}
+
+export function snapshotToJson (snapshot) {
+  return JSON.stringify(snapshot, null, 2)
+}
+
+export function suggestedFilename (snapshot, extension = 'json') {
+  const stamp = (snapshot.exportedAt || nowInstant()).slice(0, 19).replace(/[:T]/g, '-')
+  return `ngondro-backup-${stamp}.${extension}`
+}
+
+export function parseSnapshot (text) {
+  let parsed
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    throw new Error('That file is not valid JSON.')
+  }
+  if (!parsed || typeof parsed !== 'object') throw new Error('That file does not contain a backup.')
+  if (parsed.app !== EXPORT_APP) throw new Error('That backup was not produced by this application.')
+  if (typeof parsed.schemaVersion !== 'number') throw new Error('That backup has no schema version.')
+  if (parsed.schemaVersion > EXPORT_SCHEMA_VERSION) {
+    throw new Error(
+      `That backup is from a newer version of the application (schema ${parsed.schemaVersion}).`
+    )
+  }
+  return parsed
+}
+
+/**
+ * Work out what an import would do, without doing it.
+ *
+ * Rows are reconciled with the same `mergeRecord` the sync loop uses, so an
+ * import behaves exactly like a pull: newer wins, a delete beats an edit, and
+ * re-importing a file that is already applied changes nothing. Anything where
+ * local and imported genuinely differ is reported rather than resolved
+ * silently — nothing is dropped without the practitioner seeing it.
+ */
+export async function planImport (db, snapshot) {
+  const plan = { added: [], updated: [], unchanged: [], conflicts: [], settings: 0 }
+
+  for (const table of REPLICATED_TABLES) {
+    const rows = Array.isArray(snapshot[table]) ? snapshot[table] : []
+    if (!rows.length) continue
+
+    const locals = await db[table].bulkGet(rows.map((row) => row.id))
+    rows.forEach((imported, index) => {
+      const local = locals[index] || null
+      if (!local) {
+        plan.added.push({ table, id: imported.id, imported })
+        return
+      }
+      const winner = mergeRecord(local, imported)
+      if (winner === local) {
+        // Either identical, or local is genuinely ahead of the backup.
+        if (local.updatedAt === imported.updatedAt && local.deletedAt === imported.deletedAt) {
+          plan.unchanged.push({ table, id: imported.id })
+        } else {
+          plan.conflicts.push({ table, id: imported.id, local, imported, resolution: 'keep-local' })
+        }
+        return
+      }
+      plan.updated.push({ table, id: imported.id, imported, local })
+    })
+  }
+
+  plan.settings = Array.isArray(snapshot.settings) ? snapshot.settings.length : 0
+  plan.total = plan.added.length + plan.updated.length + plan.unchanged.length + plan.conflicts.length
+  return plan
+}
+
+/**
+ * Apply an import.
+ *
+ * `strategy` decides only what happens to rows the merge would have kept
+ * local — everything else follows the merge rules:
+ *   'merge'   keep local where it is ahead of the backup (the default)
+ *   'replace' take the backup's version even where local is newer
+ *
+ * Written rows are marked dirty so a restored device re-pushes them rather
+ * than assuming the server already has them.
+ */
+export async function applyImport (db, snapshot, { strategy = 'merge', includeSettings = true } = {}) {
+  const plan = await planImport(db, snapshot)
+  const applied = { added: 0, updated: 0, overwritten: 0, settings: 0 }
+
+  await db.transaction('rw', db.practices, db.entries, db.goals, db.settings, async () => {
+    for (const table of REPLICATED_TABLES) {
+      const writes = []
+
+      for (const item of plan.added) {
+        if (item.table === table) writes.push({ ...item.imported, dirty: 1 })
+      }
+      applied.added += writes.length
+
+      const updates = plan.updated.filter((item) => item.table === table)
+      for (const item of updates) writes.push({ ...item.imported, dirty: 1 })
+      applied.updated += updates.length
+
+      if (strategy === 'replace') {
+        const overrides = plan.conflicts.filter((item) => item.table === table)
+        for (const item of overrides) writes.push({ ...item.imported, dirty: 1 })
+        applied.overwritten += overrides.length
+      }
+
+      if (writes.length) await db[table].bulkPut(writes)
+    }
+
+    if (includeSettings && Array.isArray(snapshot.settings)) {
+      await db.settings.bulkPut(snapshot.settings)
+      applied.settings = snapshot.settings.length
+    }
+  })
+
+  return { plan, applied }
+}
+
+/* ------------------------------------------------------------------- CSV */
+
+const CSV_COLUMNS = [
+  'practice',
+  'practiceDate',
+  'count',
+  'malas',
+  'unit',
+  'durationMinutes',
+  'inputMode',
+  'inputValue',
+  'meterReading',
+  'kind',
+  'sessionLabel',
+  'note',
+  'occurredAt',
+  'createdAt'
+]
+
+function csvCell (value) {
+  if (value === null || value === undefined) return ''
+  const text = String(value)
+  // A leading =, +, - or @ makes a spreadsheet treat the cell as a formula.
+  const guarded = /^[=+\-@]/.test(text) ? `'${text}` : text
+  return /[",\n\r]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded
+}
+
+/** Entries as CSV, for one practice or for all of them. */
+export function entriesToCsv (entries, practices) {
+  const byId = new Map(practices.map((practice) => [practice.id, practice]))
+  const lines = [CSV_COLUMNS.join(',')]
+
+  for (const entry of entries) {
+    if (entry.deletedAt) continue
+    const practice = byId.get(entry.practiceId)
+    const malaSize = practice?.malaSize || 108
+    lines.push(
+      [
+        practice?.name || entry.practiceId,
+        entry.practiceDate,
+        entry.count,
+        malaSize ? formatMalas(entry.count, malaSize) : '',
+        practice?.unit || '',
+        entry.durationMinutes,
+        entry.inputMode,
+        entry.inputValue,
+        entry.meterReading,
+        entry.kind,
+        entry.sessionLabel,
+        entry.note,
+        entry.occurredAt,
+        entry.createdAt
+      ]
+        .map(csvCell)
+        .join(',')
+    )
+  }
+
+  return lines.join('\n')
+}
+
+/** Whole days across every practice, for spreadsheet work. */
+export function dailyTotalsToCsv (entries, practices) {
+  const names = practices.map((practice) => practice.name)
+  const byDate = new Map()
+  const byId = new Map(practices.map((practice) => [practice.id, practice]))
+
+  for (const entry of entries) {
+    if (entry.deletedAt) continue
+    const practice = byId.get(entry.practiceId)
+    if (!practice) continue
+    if (!byDate.has(entry.practiceDate)) byDate.set(entry.practiceDate, new Map())
+    const day = byDate.get(entry.practiceDate)
+    day.set(practice.name, (day.get(practice.name) || 0) + entry.count)
+  }
+
+  const lines = [['date', ...names, 'total'].map(csvCell).join(',')]
+  for (const date of [...byDate.keys()].sort()) {
+    const day = byDate.get(date)
+    const values = names.map((name) => day.get(name) || 0)
+    lines.push([date, ...values, values.reduce((sum, value) => sum + value, 0)].map(csvCell).join(','))
+  }
+  return lines.join('\n')
+}

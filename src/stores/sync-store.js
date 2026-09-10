@@ -8,7 +8,6 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { db } from '../infrastructure/db/db.js'
 import { createSyncClient } from '../infrastructure/sync/syncClient.js'
 import { DEFAULT_SYNC_STATE } from '../infrastructure/db/repositories.js'
 import { usePracticeStore } from './practice-store.js'

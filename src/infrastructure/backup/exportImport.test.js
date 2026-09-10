@@ -1,0 +1,277 @@
+/**
+ * Export and import tests.
+ *
+ * Rationale: sync replicates damage faithfully, so snapshots are the only
+ * real defence against a bad migration or an accidental mass delete. That
+ * makes restore a data-loss path in both directions — an import that drops
+ * rows loses history, and one that resurrects tombstones un-deletes things
+ * the practitioner removed on purpose.
+ */
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createDatabase } from '../db/db.js'
+import { createRepositories } from '../db/repositories.js'
+import {
+  applyImport,
+  dailyTotalsToCsv,
+  entriesToCsv,
+  exportSnapshot,
+  parseSnapshot,
+  planImport,
+  snapshotToJson
+} from './exportImport.js'
+
+let db
+let repos
+let counter = 0
+
+beforeEach(() => {
+  db = createDatabase(`ngondro-backup-${Date.now()}-${counter++}`)
+  repos = createRepositories(db)
+})
+
+afterEach(async () => {
+  await db.delete()
+})
+
+async function seed () {
+  const practice = await repos.practices.create({
+    name: 'Prostrations & Refuge',
+    unit: 'prostrations',
+    targetCount: 111111,
+    malaSize: 108,
+    status: 'active',
+    startedOn: '2025-01-01'
+  })
+  await repos.entries.create({ practiceId: practice.id, practiceDate: '2025-01-05', count: 108 })
+  await repos.entries.create({ practiceId: practice.id, practiceDate: '2025-01-06', count: 216, note: 'morning' })
+  await repos.goals.create({ practiceId: practice.id, targetDate: '2026-01-01' })
+  return practice
+}
+
+describe('exportSnapshot', () => {
+  /** Every table, verbatim, so a restore is a restore and not a summary. */
+  it('captures every table with a schema version', async () => {
+    await seed()
+    const snapshot = await exportSnapshot(db)
+    expect(snapshot.app).toBe('ngondro-tracker')
+    expect(snapshot.schemaVersion).toBe(1)
+    expect(snapshot.practices).toHaveLength(1)
+    expect(snapshot.entries).toHaveLength(2)
+    expect(snapshot.goals).toHaveLength(1)
+  })
+
+  /**
+   * Tombstones are included. A backup that dropped them would resurrect every
+   * deleted row on restore, which is exactly the damage backups exist to undo.
+   */
+  it('includes tombstones', async () => {
+    const practice = await seed()
+    const [entry] = await repos.entries.listByPractice(practice.id)
+    await repos.entries.remove(entry.id)
+
+    const snapshot = await exportSnapshot(db)
+    expect(snapshot.entries).toHaveLength(2)
+    expect(snapshot.entries.filter((row) => row.deletedAt)).toHaveLength(1)
+  })
+
+  /** `syncState` describes this device, not the practice record. */
+  it('excludes device-local sync state', async () => {
+    await repos.syncState.setMany({ lastSyncedSeq: 42, token: 'secret' })
+    const snapshot = await exportSnapshot(db)
+    expect(snapshot.syncState).toBe(undefined)
+    expect(snapshotToJson(snapshot)).not.toContain('secret')
+  })
+})
+
+describe('parseSnapshot', () => {
+  /** Malformed and foreign files are rejected with something readable. */
+  it('rejects files that are not backups', () => {
+    expect(() => parseSnapshot('{ not json')).toThrow(/valid JSON/)
+    expect(() => parseSnapshot('{"app":"something-else"}')).toThrow(/not produced by/)
+    expect(() => parseSnapshot('{"app":"ngondro-tracker"}')).toThrow(/schema version/)
+  })
+
+  /** A backup from a future version is refused rather than half-applied. */
+  it('refuses a newer schema version', () => {
+    expect(() => parseSnapshot('{"app":"ngondro-tracker","schemaVersion":99}')).toThrow(/newer version/)
+  })
+
+  /** A well-formed backup round-trips. */
+  it('accepts its own output', async () => {
+    await seed()
+    const snapshot = await exportSnapshot(db)
+    expect(parseSnapshot(snapshotToJson(snapshot)).entries).toHaveLength(2)
+  })
+})
+
+describe('import', () => {
+  /**
+   * The specification case: importing a file that has already been applied
+   * changes nothing. It falls out of reusing the sync merge — identical rows
+   * tie, and a tie goes to local.
+   */
+  it('is a no-op when re-importing a file already applied', async () => {
+    await seed()
+    const snapshot = await exportSnapshot(db)
+    const before = await exportSnapshot(db)
+
+    const plan = await planImport(db, snapshot)
+    expect(plan.added).toHaveLength(0)
+    expect(plan.updated).toHaveLength(0)
+    expect(plan.conflicts).toHaveLength(0)
+    expect(plan.unchanged).toHaveLength(4)
+
+    const result = await applyImport(db, snapshot)
+    expect(result.applied).toMatchObject({ added: 0, updated: 0, overwritten: 0 })
+
+    const after = await exportSnapshot(db)
+    expect(after.practices).toEqual(before.practices)
+    expect(after.entries).toEqual(before.entries)
+    expect(after.goals).toEqual(before.goals)
+  })
+
+  /** Importing into an empty database restores everything. */
+  it('restores into an empty database', async () => {
+    await seed()
+    const snapshot = await exportSnapshot(db)
+
+    const restored = createDatabase(`ngondro-restore-${Date.now()}-${counter++}`)
+    const restoredRepos = createRepositories(restored)
+    const result = await applyImport(restored, snapshot)
+
+    expect(result.applied.added).toBe(4)
+    expect(await restoredRepos.practices.all()).toHaveLength(1)
+    expect(await restoredRepos.entries.listAll()).toHaveLength(2)
+
+    // Restored rows are dirty so a paired device re-pushes them rather than
+    // assuming the server already has them.
+    expect((await restored.practices.toArray())[0].dirty).toBe(1)
+    await restored.delete()
+  })
+
+  /** A newer row in the backup supersedes an older local one. */
+  it('applies rows the backup has newer', async () => {
+    const practice = await seed()
+    const snapshot = await exportSnapshot(db)
+    snapshot.practices[0] = {
+      ...snapshot.practices[0],
+      name: 'Renamed in the backup',
+      updatedAt: '2099-01-01T00:00:00.000Z'
+    }
+
+    const result = await applyImport(db, snapshot)
+    expect(result.applied.updated).toBe(1)
+    expect((await repos.practices.get(practice.id)).name).toBe('Renamed in the backup')
+  })
+
+  /**
+   * A row that local is ahead of is reported rather than silently discarded
+   * or silently applied. Nothing is dropped without the practitioner seeing it.
+   */
+  it('reports rows local is ahead of instead of dropping them', async () => {
+    const practice = await seed()
+    const snapshot = await exportSnapshot(db)
+    await repos.practices.update(practice.id, { name: 'Changed after the backup' })
+
+    const plan = await planImport(db, snapshot)
+    expect(plan.conflicts).toHaveLength(1)
+    expect(plan.conflicts[0]).toMatchObject({ table: 'practices', id: practice.id, resolution: 'keep-local' })
+
+    // The default keeps local...
+    await applyImport(db, snapshot)
+    expect((await repos.practices.get(practice.id)).name).toBe('Changed after the backup')
+
+    // ...and 'replace' is an explicit choice, not a default.
+    await applyImport(db, snapshot, { strategy: 'replace' })
+    expect((await repos.practices.get(practice.id)).name).toBe('Prostrations & Refuge')
+  })
+
+  /**
+   * Delete-wins applies to imports exactly as it does to pulls, so an old
+   * backup cannot resurrect a row deleted since.
+   */
+  it('does not resurrect a row deleted since the backup was taken', async () => {
+    const practice = await seed()
+    const snapshot = await exportSnapshot(db)
+    await repos.practices.remove(practice.id)
+
+    await applyImport(db, snapshot)
+    expect(await repos.practices.get(practice.id)).toBe(null)
+    expect(await repos.entries.listAll()).toEqual([])
+  })
+
+  /** ...and a backup containing a tombstone applies the deletion. */
+  it('applies a deletion recorded in the backup', async () => {
+    const practice = await seed()
+    await repos.practices.remove(practice.id)
+    const snapshot = await exportSnapshot(db)
+
+    const restored = createDatabase(`ngondro-restore-${Date.now()}-${counter++}`)
+    const restoredRepos = createRepositories(restored)
+    await applyImport(restored, snapshot)
+
+    expect(await restoredRepos.practices.all()).toEqual([])
+    expect(await restored.practices.count()).toBe(1)
+    await restored.delete()
+  })
+})
+
+describe('CSV', () => {
+  /** Counts appear in both units, since that is how a practitioner reads them. */
+  it('exports entries with malas alongside counts', async () => {
+    const practice = await seed()
+    const entries = await repos.entries.listAll()
+    const csv = entriesToCsv(entries, [practice])
+
+    expect(csv.split('\n')[0]).toContain('practice,practiceDate,count,malas')
+    expect(csv).toContain('Prostrations & Refuge,2025-01-05,108,1 ma')
+  })
+
+  /** Tombstones never appear in a CSV — it is a view, not a backup. */
+  it('omits deleted entries', async () => {
+    const practice = await seed()
+    const [entry] = await repos.entries.listByPractice(practice.id)
+    await repos.entries.remove(entry.id)
+
+    const csv = entriesToCsv(await db.entries.toArray(), [practice])
+    expect(csv.split('\n')).toHaveLength(2)
+  })
+
+  /**
+   * A note beginning with `=` is a formula to a spreadsheet. Prefixing it
+   * keeps a CSV from executing anything when it is opened.
+   */
+  it('neutralises spreadsheet formulas in free text', async () => {
+    const practice = await seed()
+    await repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-01-07',
+      count: 100,
+      note: '=SUM(A1:A9)'
+    })
+    const csv = entriesToCsv(await repos.entries.listAll(), [practice])
+    expect(csv).toContain("'=SUM(A1:A9)")
+  })
+
+  /** Quotes and commas in a note survive the round trip. */
+  it('escapes quotes and commas', async () => {
+    const practice = await seed()
+    await repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-01-08',
+      count: 100,
+      note: 'said "one, two"'
+    })
+    const csv = entriesToCsv(await repos.entries.listAll(), [practice])
+    expect(csv).toContain('"said ""one, two"""')
+  })
+
+  /** The combined export is one column per practice plus a total. */
+  it('exports combined daily totals', async () => {
+    const practice = await seed()
+    const csv = dailyTotalsToCsv(await repos.entries.listAll(), [practice])
+    expect(csv.split('\n')[0]).toBe('date,Prostrations & Refuge,total')
+    expect(csv).toContain('2025-01-06,216,216')
+  })
+})

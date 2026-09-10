@@ -6,17 +6,18 @@
  * keeps the stores free of any database import and testable with a plain
  * object.
  */
-import { boot } from '#q-app/wrappers'
+import { defineBoot } from '#q-app/wrappers'
 import { db } from '../infrastructure/db/db.js'
 import { createRepositories } from '../infrastructure/db/repositories.js'
 import { requestPersistentStorage } from '../infrastructure/backup/persist.js'
+import { runAutoBackupIfDue } from '../infrastructure/backup/autoBackup.js'
 import { useSettingsStore } from '../stores/settings-store.js'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
 
 const CLOCK_TICK_MS = 60_000
 
-export default boot(async ({ app }) => {
+export default defineBoot(async ({ app }) => {
   const repos = createRepositories(db)
 
   const settingsStore = useSettingsStore()
@@ -56,6 +57,15 @@ export default boot(async ({ app }) => {
 
   await syncStore.initialise()
   syncStore.requestSync('launch')
+
+  // Once a practice day, and never blocking the launch. Silent when no folder
+  // has been nominated or its permission has lapsed — Settings shows the state
+  // and the drawer nudge escalates on its own.
+  runAutoBackupIfDue({ db, settingsRepo: repos.settings, today: settingsStore.today })
+    .then((result) => {
+      if (result.ran) settingsStore.load()
+    })
+    .catch(() => {})
 
   app.config.globalProperties.$repos = repos
 })
