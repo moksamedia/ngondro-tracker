@@ -3,3 +3,7 @@ dist/
 .quasar/
 .DS_Store
 *.local
+.wrangler/
+coverage/
+.env
+.dev.vars

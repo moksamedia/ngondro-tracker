@@ -1,0 +1,56 @@
+{
+  "name": "ngondro-tracker",
+  "version": "0.1.0",
+  "description": "Accumulation tracker for ngöndro practice. Local-first, offline-capable.",
+  "private": true,
+  "type": "module",
+  "author": "Andrew Hughes",
+  "scripts": {
+    "dev": "quasar dev",
+    "build": "quasar build",
+    "build:pwa": "quasar build -m pwa",
+    "lint": "eslint -c ./eslint.config.js \"./src*/**/*.{js,cjs,mjs,vue}\" \"./server/**/*.js\"",
+    "format": "prettier --write \"**/*.{js,vue,css,scss,html,md,json}\" --ignore-path .gitignore",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "server:dev": "wrangler dev",
+    "server:deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply ngondro --local",
+    "db:migrate": "wrangler d1 migrations apply ngondro --remote",
+    "db:export": "wrangler d1 export ngondro --remote --output",
+    "postinstall": "quasar prepare"
+  },
+  "dependencies": {
+    "@quasar/extras": "^1.16.4",
+    "dexie": "^4.4.5",
+    "echarts": "^6.1.0",
+    "pinia": "^3.0.1",
+    "qrcode": "^1.5.4",
+    "quasar": "^2.16.0",
+    "vue": "^3.5.22",
+    "vue-echarts": "^8.3.0",
+    "vue-router": "^5.0.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.4",
+    "@quasar/app-vite": "^2.6.0",
+    "@vitest/coverage-v8": "^4.1.4",
+    "@vue/eslint-config-prettier": "^10.2.0",
+    "autoprefixer": "^10.4.27",
+    "eslint": "^9.39.4",
+    "eslint-plugin-vue": "^10.8.0",
+    "fake-indexeddb": "^6.2.5",
+    "globals": "^17.4.0",
+    "postcss": "^8.5.8",
+    "prettier": "^3.8.1",
+    "vite-plugin-checker": "^0.12.0",
+    "vitest": "^4.1.4",
+    "vue-eslint-parser": "^10.4.0",
+    "wrangler": "^4.130.0"
+  },
+  "engines": {
+    "node": "^28 || ^26 || ^24 || ^22.12",
+    "npm": ">= 6.13.4"
+  }
+}
