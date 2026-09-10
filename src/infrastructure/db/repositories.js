@@ -33,6 +33,7 @@ export const DEFAULT_SYNC_STATE = Object.freeze({
   lastSyncedSeq: 0,
   lastSyncAt: null,
   lastSyncError: null,
+  lastSupersede: null,
   deviceId: null,
   token: null,
   serverUrl: '',

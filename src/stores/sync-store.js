@@ -88,6 +88,13 @@ export const useSyncStore = defineStore('sync', () => {
     state.value = await _repos.syncState.all()
   }
 
+  /** Clears the superseded-changes notice once it has been read. */
+  async function dismissSupersede() {
+    if (!_repos) return
+    await _repos.syncState.set('lastSupersede', null)
+    state.value = await _repos.syncState.all()
+  }
+
   /** Used after restoring a snapshot: everything re-pushes as a fresh write. */
   async function resetMarkers() {
     if (!_client) return
@@ -118,6 +125,7 @@ export const useSyncStore = defineStore('sync', () => {
     runCycle,
     refreshPending,
     saveConnection,
+    dismissSupersede,
     resetMarkers,
   }
 })

@@ -201,6 +201,53 @@ describe('PracticeDetailPage', () => {
 })
 
 describe('SettingsPage', () => {
+  /**
+   * The notice names what was superseded and when, so the practitioner knows
+   * where to look rather than being handed a bare count.
+   */
+  it('names superseded changes and offers to dismiss them', async () => {
+    await harness.repos.syncState.setMany({
+      token: 'a-token',
+      enabled: true,
+      lastSyncAt: '2025-06-11T09:00:00.000Z',
+      lastSupersede: {
+        at: '2025-06-11T09:00:00.000Z',
+        count: 3,
+        byTable: { entries: 2, practices: 1 },
+      },
+    })
+    await harness.syncStore.initialise()
+
+    const wrapper = mountPage(SettingsPage, harness)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const text = wrapper.text()
+
+    expect(text).toContain('2 entries and 1 practice were')
+    expect(text).toContain('replaced by newer versions from another device')
+    expect(text).toContain('if an edit of yours is missing, make it again')
+    expect(text).toContain('Dismiss')
+  })
+
+  /** Singular reads as singular. */
+  it('renders a single superseded change in the singular', async () => {
+    await harness.repos.syncState.setMany({
+      token: 'a-token',
+      lastSupersede: { at: '2025-06-11T09:00:00.000Z', count: 1, byTable: { entries: 1 } },
+    })
+    await harness.syncStore.initialise()
+
+    const wrapper = mountPage(SettingsPage, harness)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(wrapper.text()).toContain('1 entry was')
+  })
+
+  /** Nothing superseded, nothing said. */
+  it('shows no notice when nothing was superseded', async () => {
+    const wrapper = mountPage(SettingsPage, harness)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(wrapper.text()).not.toContain('replaced by newer versions')
+  })
+
   /** Settings renders every section, including the storage warning. */
   it('renders practice, storage, backup and sync sections', async () => {
     const wrapper = mountPage(SettingsPage, harness)

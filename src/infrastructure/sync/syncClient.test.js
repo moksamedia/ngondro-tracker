@@ -211,6 +211,51 @@ describe('conflicts', () => {
   })
 
   /**
+   * A superseded row lost the merge fairly, but the person who made the losing
+   * edit has no other signal that it is gone — the sync is deliberately quiet.
+   * Recording it is what lets Settings say so, and it has to outlive the tab
+   * that saw it, so it goes in syncState rather than in memory.
+   */
+  it('records what was superseded so it can be surfaced', async () => {
+    const first = await createDevice('a')
+    const practice = await first.repos.practices.create(practiceInput({ name: 'Original' }))
+    const entry = await first.repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-01-05',
+      count: 108,
+    })
+    await first.client.cycle()
+
+    const second = await createDevice('b')
+    await second.client.cycle()
+
+    // B edits both rows, then A edits them later and syncs first.
+    await second.repos.practices.update(practice.id, { name: 'Edited on B' })
+    await second.repos.entries.update(entry.id, { count: 216 })
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await first.repos.practices.update(practice.id, { name: 'Edited on A' })
+    await first.repos.entries.update(entry.id, { count: 999 })
+    await first.client.cycle()
+
+    const result = await second.client.cycle()
+    expect(result.push.conflicts).toBe(2)
+    expect(result.push.conflictsByTable).toEqual({ practices: 1, entries: 1 })
+
+    const state = await second.repos.syncState.all()
+    expect(state.lastSupersede.count).toBe(2)
+    expect(state.lastSupersede.byTable).toEqual({ practices: 1, entries: 1 })
+    expect(state.lastSupersede.at).toBeTypeOf('string')
+  })
+
+  /** A clean sync leaves no notice behind. */
+  it('records nothing when there was no conflict', async () => {
+    const device = await createDevice('a')
+    await device.repos.practices.create(practiceInput())
+    await device.client.cycle()
+    expect((await device.repos.syncState.all()).lastSupersede).toBe(null)
+  })
+
+  /**
    * A transport failure is the case that must stay retryable: nothing was
    * accepted, so every row stays dirty and goes out again next time.
    */

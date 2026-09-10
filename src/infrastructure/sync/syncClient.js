@@ -109,7 +109,20 @@ export function createSyncClient({ db, syncStateRepo, fetchImpl }) {
       }
     })
 
-    return { pushed: pending, applied: appliedIds.size, conflicts: conflicts.length }
+    // A per-table breakdown, so the notice can say "2 entries and 1 practice"
+    // rather than a bare number the practitioner cannot act on.
+    const byTable = {}
+    for (const conflict of conflicts) {
+      if (!REPLICATED_TABLES.includes(conflict.table)) continue
+      byTable[conflict.table] = (byTable[conflict.table] || 0) + 1
+    }
+
+    return {
+      pushed: pending,
+      applied: appliedIds.size,
+      conflicts: conflicts.length,
+      conflictsByTable: byTable,
+    }
   }
 
   /**
@@ -176,7 +189,21 @@ export function createSyncClient({ db, syncStateRepo, fetchImpl }) {
         lastSyncedSeq: await syncStateRepo.get('lastSyncedSeq'),
       })
       const at = nowInstant()
-      await syncStateRepo.setMany({ lastSyncAt: at, lastSyncError: null })
+      const state = { lastSyncAt: at, lastSyncError: null }
+
+      // A superseded row lost the merge fairly — a newer edit of it exists —
+      // but the person who made the losing edit gets no other signal that it
+      // is gone. Record it so Settings can say so, and keep it until they
+      // dismiss it rather than only while this tab is open.
+      if (pushResult.conflicts > 0) {
+        state.lastSupersede = {
+          at,
+          count: pushResult.conflicts,
+          byTable: pushResult.conflictsByTable,
+        }
+      }
+
+      await syncStateRepo.setMany(state)
       return { ok: true, at, push: pushResult, pull: pullResult }
     } catch (error) {
       const reason = error instanceof SyncAuthError ? 'auth' : 'network'

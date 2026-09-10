@@ -309,6 +309,25 @@
         <p v-if="syncStore.state.lastSyncError" class="ng-faint ng-settings__hint">
           Last attempt: {{ syncStore.state.lastSyncError.message }}
         </p>
+
+        <!-- A superseded row lost the merge fairly, but the person who made
+             the losing edit has no other way to find out it is gone. Stated
+             plainly and kept until dismissed — not a toast that scrolls past. -->
+        <div v-if="supersede" class="ng-settings__supersede">
+          <div>
+            {{ supersede.what }} replaced by newer versions from another device
+            {{ supersede.when }}. The copies here were older, so the newer ones won — if an edit of
+            yours is missing, make it again.
+          </div>
+          <q-btn
+            flat
+            dense
+            no-caps
+            size="sm"
+            label="Dismiss"
+            @click="syncStore.dismissSupersede()"
+          />
+        </div>
       </section>
     </div>
   </q-page>
@@ -554,6 +573,41 @@ const syncStateLabel = computed(() => {
   return `Last synced ${formatInstantDistance(syncStore.state.lastSyncAt, settingsStore.today)}.`
 })
 
+const TABLE_NOUNS = {
+  practices: ['practice', 'practices'],
+  entries: ['entry', 'entries'],
+  goals: ['target', 'targets'],
+}
+
+/**
+ * "2 entries and 1 practice were" — a bare count is not something the
+ * practitioner can act on, but knowing it was their entries tells them where
+ * to look.
+ */
+const supersede = computed(() => {
+  const record = syncStore.state.lastSupersede
+  if (!record || !record.count) return null
+
+  const parts = Object.entries(record.byTable || {})
+    .filter(([, count]) => count > 0)
+    .map(([table, count]) => {
+      const [singular, plural] = TABLE_NOUNS[table] || [table, table]
+      return `${count} ${count === 1 ? singular : plural}`
+    })
+
+  const list =
+    parts.length === 0
+      ? `${record.count} ${record.count === 1 ? 'change' : 'changes'}`
+      : parts.length === 1
+        ? parts[0]
+        : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+
+  return {
+    what: `${list} ${record.count === 1 ? 'was' : 'were'}`,
+    when: formatInstantDistance(record.at, settingsStore.today),
+  }
+})
+
 async function toggleQr() {
   showQr.value = !showQr.value
   if (showQr.value && !qrDataUrl.value) {
@@ -623,6 +677,24 @@ function notifyError(error) {
   border-radius: 4px;
   background: #fff;
   padding: 6px;
+}
+
+.ng-settings__supersede {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 2px solid rgba(193, 135, 59, 0.6);
+  background: rgba(193, 135, 59, 0.07);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--ng-ink-soft);
+  max-width: 76ch;
+
+  .q-btn {
+    flex: none;
+  }
 }
 
 .ng-settings__sync-state {
