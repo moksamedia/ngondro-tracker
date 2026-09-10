@@ -602,6 +602,49 @@ describe('onTrackStatus', () => {
     )
   })
 
+  /**
+   * Past the target date there is no required pace left, so `perDay` is null.
+   * Falling through to the delta test would divide by it, land on zero, and
+   * tell a practitioner who is months past their own deadline and 34,000
+   * counts short that they are on track — the one case where an honest signal
+   * matters most.
+   */
+  it('reports behind, not on track, when the target date has passed', () => {
+    const aggregates = computeAggregates({
+      practice: practice({ targetCount: 36500, startedOn: '2025-01-01' }),
+      entries: everyDay('2025-01-01', '2025-06-01', 10),
+      today: '2025-06-01',
+    })
+    const status = onTrackStatus({
+      practice: practice({ startedOn: '2025-01-01' }),
+      activeGoal: { targetDate: '2025-04-01', createdAt: '2025-01-01T00:00:00.000Z' },
+      aggregates,
+      today: '2025-06-01',
+    })
+
+    expect(status.overdue).toBe(true)
+    expect(status.status).toBe('behind')
+    expect(status.deltaCount).toBeLessThan(0)
+    // Null rather than zero: a zero gap is a claim of being exactly on pace.
+    expect(status.deltaDays).toBe(null)
+  })
+
+  /** An overdue practice that is nonetheless finished is not "behind". */
+  it('does not report a finished practice as behind once the date passes', () => {
+    const aggregates = computeAggregates({
+      practice: practice({ targetCount: 1000, startedOn: '2025-01-01' }),
+      entries: [entry('2025-01-02', 1500)],
+      today: '2025-06-01',
+    })
+    const status = onTrackStatus({
+      practice: practice({ startedOn: '2025-01-01' }),
+      activeGoal: { targetDate: '2025-04-01', createdAt: '2025-01-01T00:00:00.000Z' },
+      aggregates,
+      today: '2025-06-01',
+    })
+    expect(status.status).toBe('ahead')
+  })
+
   /** With no goal date there is no plan to be on or off. */
   it('returns null without a target date', () => {
     const aggregates = computeAggregates({ practice: practice(), entries: [], today: '2025-03-01' })
@@ -659,6 +702,35 @@ describe('computeStreaks', () => {
     })
     expect(strict.longest).toBe(5)
     expect(lenient.longest).toBe(9)
+  })
+
+  /**
+   * The two graces add rather than compete. A practitioner with a one-day
+   * allowance who rested yesterday and has not yet sat down today still has
+   * their streak — which is the entire point of the setting, and the exact
+   * day it exists to cover.
+   */
+  it('grants the rest-day allowance on top of today, not instead of it', () => {
+    const byDateFor = byDate(eachDay('2025-01-01', '2025-01-05'))
+    // Jan 6 rested, Jan 7 is today and not yet practised.
+    expect(
+      computeStreaks({
+        byDate: byDateFor,
+        start: '2025-01-01',
+        today: '2025-01-07',
+        restDayAllowance: 1,
+      }).current,
+    ).toBe(5)
+
+    // Without an allowance the same gap does break it.
+    expect(
+      computeStreaks({
+        byDate: byDateFor,
+        start: '2025-01-01',
+        today: '2025-01-07',
+        restDayAllowance: 0,
+      }).current,
+    ).toBe(0)
   })
 
   /** Today is never counted as a broken day — it has not finished yet. */

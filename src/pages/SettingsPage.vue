@@ -532,6 +532,15 @@ async function onFilePicked(event) {
           'newer on this device than in the backup. Keep what is here, or take the backup’s version?',
       )
     }
+    if (plan.resurrects) {
+      // Restoring after an accidental delete is exactly what a backup is for,
+      // but it will propagate to every paired device, so it is said out loud.
+      lines.push(
+        `${plan.resurrects} of ${plan.resurrects === 1 ? 'those was' : 'those were'} deleted ` +
+          'since the backup was taken; taking the backup’s version brings ' +
+          `${plan.resurrects === 1 ? 'it' : 'them'} back on every device.`,
+      )
+    }
 
     $q.dialog({
       title: 'Import this backup?',
@@ -542,7 +551,12 @@ async function onFilePicked(event) {
             model: 'merge',
             items: [
               { label: 'Keep what is newer here', value: 'merge' },
-              { label: 'Take the backup’s version throughout', value: 'replace' },
+              {
+                label: plan.resurrects
+                  ? `Take the backup’s version throughout, restoring ${plan.resurrects} deleted ${plan.resurrects === 1 ? 'item' : 'items'}`
+                  : 'Take the backup’s version throughout',
+                value: 'replace',
+              },
             ],
           }
         : undefined,

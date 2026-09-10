@@ -399,8 +399,13 @@ export function onTrackStatus({ practice, activeGoal, aggregates, today, targetD
     targetDate: goalDate,
     consistency: aggregates.consistency,
   })
+  const overdue = Boolean(pace?.overdue)
   const perDay = pace && pace.perDay ? pace.perDay : 0
-  const deltaDays = perDay > 0 ? deltaCount / perDay : 0
+
+  // Null, not zero, when there is no required pace to measure against. A zero
+  // gap means "exactly on pace", and reporting that for an unmeasurable one
+  // would be a claim rather than an absence of one.
+  const deltaDays = perDay > 0 ? deltaCount / perDay : null
 
   return {
     planStart,
@@ -410,8 +415,23 @@ export function onTrackStatus({ practice, activeGoal, aggregates, today, targetD
     expected,
     deltaCount,
     deltaDays,
-    overdue: Boolean(pace?.overdue),
-    status: deltaDays >= 1 ? 'ahead' : deltaDays <= -1 ? 'behind' : 'on track',
+    overdue,
+    // Past the target date there is no pace left to be on, so the only honest
+    // readings are finished or behind. Falling through to the delta test would
+    // divide by a null pace, land on zero, and tell a practitioner who is
+    // months past their own deadline that they are on track.
+    status:
+      aggregates.remaining <= 0
+        ? 'ahead'
+        : overdue
+          ? 'behind'
+          : deltaDays === null
+            ? 'on track'
+            : deltaDays >= 1
+              ? 'ahead'
+              : deltaDays <= -1
+                ? 'behind'
+                : 'on track',
   }
 }
 
@@ -452,7 +472,12 @@ export function computeStreaks({ byDate, start, today, restDayAllowance = 0 }) {
   // exceeds the allowance, and today is always forgiven — it is not over yet.
   const trailingGap = countTrailingInactive(byDate, days)
   let current = 0
-  if (trailingGap <= Math.max(allowance, 1)) {
+  // Two separate graces, and they add rather than compete: today never breaks
+  // a streak because it is not over yet, and on top of that the configured
+  // rest-day allowance is exactly the point of the setting. Taking the larger
+  // of the two instead would withhold the allowance on the one day it is
+  // supposed to cover.
+  if (trailingGap <= allowance + 1) {
     let gapBack = 0
     for (let index = days.length - 1 - trailingGap; index >= 0; index -= 1) {
       if (active(days[index])) {

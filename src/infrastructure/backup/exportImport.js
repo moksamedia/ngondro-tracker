@@ -111,7 +111,18 @@ export async function planImport(db, snapshot) {
         if (local.updatedAt === imported.updatedAt && local.deletedAt === imported.deletedAt) {
           plan.unchanged.push({ table, id: imported.id })
         } else {
-          plan.conflicts.push({ table, id: imported.id, local, imported, resolution: 'keep-local' })
+          plan.conflicts.push({
+            table,
+            id: imported.id,
+            local,
+            imported,
+            resolution: 'keep-local',
+            // Taking the backup's version here would bring back a row deleted
+            // since it was taken. That is the whole point of a restore after
+            // an accidental delete — §8 exists for exactly that — but it is
+            // not something to do to someone without saying so first.
+            resurrects: Boolean(local.deletedAt) && !imported.deletedAt,
+          })
         }
         return
       }
@@ -119,6 +130,7 @@ export async function planImport(db, snapshot) {
     })
   }
 
+  plan.resurrects = plan.conflicts.filter((item) => item.resurrects).length
   plan.settings = Array.isArray(snapshot.settings) ? snapshot.settings.length : 0
   plan.total =
     plan.added.length + plan.updated.length + plan.unchanged.length + plan.conflicts.length
@@ -132,6 +144,13 @@ export async function planImport(db, snapshot) {
  * local — everything else follows the merge rules:
  *   'merge'   keep local where it is ahead of the backup (the default)
  *   'replace' take the backup's version even where local is newer
+ *
+ * 'replace' deliberately restores rows deleted since the backup was taken.
+ * That is not a hole in the delete-wins rule — delete-wins governs concurrent
+ * *merges*, where nobody chose. A restore is somebody choosing, and undoing an
+ * accidental mass delete is the disaster §8 exists to defend against, so the
+ * capability has to be here. `plan.resurrects` counts them so the caller can
+ * say what is about to come back before it does.
  *
  * Written rows are marked dirty so a restored device re-pushes them rather
  * than assuming the server already has them.

@@ -91,20 +91,60 @@ export function createSyncClient({ db, syncStateRepo, fetchImpl }) {
 
     const appliedIds = new Set(result.applied || [])
     const conflicts = result.conflicts || []
+    const clamped = result.clamped || {}
+    let deferred = 0
 
     await db.transaction('rw', db.practices, db.entries, db.goals, async () => {
       for (const table of REPLICATED_TABLES) {
-        const accepted = (payload[table] || [])
-          .filter((row) => appliedIds.has(row.id))
-          // `serverSeq` marks a row as having reached the server; the protocol
-          // returns one sequence for the batch rather than one per row, which
-          // is all this flag is ever read for.
-          .map((row) => ({ ...row, dirty: 0, serverSeq: result.seq }))
-        if (accepted.length) await db[table].bulkPut(accepted)
+        const sent = (payload[table] || []).filter((row) => appliedIds.has(row.id))
+        if (!sent.length) continue
+
+        // Re-read rather than writing the snapshot taken before the network
+        // call. Quick add is the most-used control in the application and sync
+        // runs on a debounce without blocking it, so a row can very ordinarily
+        // be edited while its own push is in flight. Writing the snapshot back
+        // would overwrite that edit *and* mark it clean, losing it for good.
+        const current = await db[table].bulkGet(sent.map((row) => row.id))
+        const writes = []
+
+        sent.forEach((row, index) => {
+          const local = current[index]
+          if (!local) return
+          if (local.updatedAt !== row.updatedAt) {
+            // Edited mid-flight: the newer local write has not been offered to
+            // the server yet, so it stays dirty and goes out next cycle.
+            deferred += 1
+            return
+          }
+          writes.push({
+            ...local,
+            // Adopt the server's correction where it clamped a skewed clock,
+            // otherwise this device keeps a timestamp that outranks every
+            // later honest edit to the row — moving the very failure the
+            // clamp exists to prevent from the server to the local cache.
+            updatedAt: clamped[row.id] || local.updatedAt,
+            // `serverSeq` marks a row as having reached the server; the
+            // protocol returns one sequence for the batch rather than one per
+            // row, which is all this flag is ever read for.
+            dirty: 0,
+            serverSeq: result.seq,
+          })
+        })
+
+        if (writes.length) await db[table].bulkPut(writes)
       }
 
       for (const conflict of conflicts) {
         if (!REPLICATED_TABLES.includes(conflict.table)) continue
+        const sent = (payload[conflict.table] || []).find((row) => row.id === conflict.id)
+        const local = await db[conflict.table].get(conflict.id)
+        // Same guard: an edit made during the push is newer than the server's
+        // version and has never been offered to it, so it is not this
+        // conflict's to overwrite.
+        if (local && sent && local.updatedAt !== sent.updatedAt) {
+          deferred += 1
+          continue
+        }
         await db[conflict.table].put({ ...conflict.server, dirty: 0 })
       }
     })
@@ -122,6 +162,9 @@ export function createSyncClient({ db, syncStateRepo, fetchImpl }) {
       applied: appliedIds.size,
       conflicts: conflicts.length,
       conflictsByTable: byTable,
+      // Rows edited while their own push was in flight; still dirty, retried
+      // on the next cycle.
+      deferred,
     }
   }
 

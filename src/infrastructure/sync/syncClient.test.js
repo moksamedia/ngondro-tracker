@@ -55,6 +55,14 @@ const practiceInput = (overrides = {}) => ({
   ...overrides,
 })
 
+/** The server's own view, for asserting what it actually stored. */
+async function pullRaw() {
+  const response = await serverFetch('/api/changes?since=0', {
+    headers: { Authorization: `Bearer ${TOKEN}` },
+  })
+  return response.json()
+}
+
 /** Everything a device holds, ignoring bookkeeping that is local by design. */
 async function snapshot(device) {
   const shape = {}
@@ -174,6 +182,101 @@ describe('a single device', () => {
     const resumed = await target.client.pull({ baseUrl: '', token: TOKEN, lastSyncedSeq: 0 })
     expect(resumed.merged).toBe(2)
     expect(await target.repos.syncState.get('lastSyncedSeq')).toBe(1)
+  })
+})
+
+describe('writes made while a push is in flight', () => {
+  /** A fetch that takes long enough for the user to keep working during it. */
+  function slowFetch(delayMs = 120) {
+    return async (url, init) => {
+      await new Promise((resolve) => setTimeout(resolve, delayMs))
+      return serverFetch(url, init)
+    }
+  }
+
+  /**
+   * Quick add is the most-used control in the application and sync runs on a
+   * debounce without blocking it, so editing a row while its own push is in
+   * flight is entirely ordinary. Writing the pre-network snapshot back would
+   * overwrite that edit *and* mark it clean — losing it permanently, with
+   * nothing to retry and no error raised.
+   */
+  it('does not overwrite an edit made during the push', async () => {
+    const device = await createDevice('a')
+    const slow = createSyncClient({
+      db: device.db,
+      syncStateRepo: device.repos.syncState,
+      fetchImpl: slowFetch(),
+    })
+
+    const practice = await device.repos.practices.create(practiceInput({ name: 'Original' }))
+    const cycling = slow.cycle()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    await device.repos.practices.update(practice.id, { name: 'Edited mid-flight' })
+    const result = await cycling
+
+    const local = await device.db.practices.get(practice.id)
+    expect(local.name).toBe('Edited mid-flight')
+    // ...and it is still dirty, so the next cycle actually sends it.
+    expect(local.dirty).toBe(1)
+    expect(result.push.deferred).toBe(1)
+
+    await device.client.cycle()
+    expect(await device.client.pendingCount()).toBe(0)
+    const settled = await device.repos.practices.get(practice.id)
+    expect(settled.name).toBe('Edited mid-flight')
+  })
+
+  /** A row nobody touched during the push is marked clean as normal. */
+  it('still marks untouched rows clean', async () => {
+    const device = await createDevice('a')
+    await device.repos.practices.create(practiceInput())
+    const result = await device.client.cycle()
+    expect(result.push.deferred).toBe(0)
+    expect(await device.client.pendingCount()).toBe(0)
+  })
+})
+
+describe('clock skew', () => {
+  /**
+   * The server clamps a skewed `updatedAt` before storing it, but the client
+   * used to keep its own uncorrected value locally. That moves the exact
+   * failure the clamp exists to prevent from the server to the local cache:
+   * the device then outranks every later honest edit to that row, forever,
+   * and the loss is invisible because the merge is working as designed.
+   */
+  it('adopts the server correction so it does not outrank later honest edits', async () => {
+    const device = await createDevice('a')
+    const practice = await device.repos.practices.create(
+      practiceInput({ name: 'From skewed device' }),
+    )
+    await device.db.practices.put({
+      ...(await device.db.practices.get(practice.id)),
+      updatedAt: '2099-01-01T00:00:00.000Z',
+      dirty: 1,
+    })
+
+    await device.client.cycle()
+
+    // The local copy now carries the server's corrected timestamp, exactly.
+    const stored = (await pullRaw()).practices.find((row) => row.id === practice.id)
+    const local = await device.db.practices.get(practice.id)
+    expect(local.updatedAt).not.toBe('2099-01-01T00:00:00.000Z')
+    expect(local.updatedAt).toBe(stored.updatedAt)
+
+    // Which bounds the damage to the clamp's tolerance window — a few minutes
+    // rather than the seventy-three years the raw claim would have bought.
+    // That the advantage then expires is covered in `server/worker.test.js`.
+    expect(Date.parse(local.updatedAt)).toBeLessThan(Date.now() + 10 * 60 * 1000)
+  })
+
+  /** An ordinary timestamp is left exactly as the client wrote it. */
+  it('leaves an unclamped timestamp untouched', async () => {
+    const device = await createDevice('a')
+    const practice = await device.repos.practices.create(practiceInput())
+    const before = (await device.db.practices.get(practice.id)).updatedAt
+    await device.client.cycle()
+    expect((await device.db.practices.get(practice.id)).updatedAt).toBe(before)
   })
 })
 

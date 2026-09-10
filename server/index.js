@@ -117,6 +117,10 @@ async function getChanges(db, since) {
 async function postChanges(db, body) {
   const serverNow = new Date()
   const incoming = {}
+  // Which rows had their timestamp pulled back, so the pushing client can
+  // adopt the corrected value. Without this the client keeps its own skewed
+  // timestamp locally and outranks every later honest edit to that row.
+  const clamped = {}
   let total = 0
 
   for (const table of TABLE_NAMES) {
@@ -128,17 +132,22 @@ async function postChanges(db, body) {
       // resolution. Clamping it to the server's own clock stops one device
       // with a badly wrong clock from winning every conflict from then on,
       // including ones dated years in the future.
-      .map((row) => ({ ...row, updatedAt: clampUpdatedAt(row.updatedAt, serverNow) }))
+      .map((row) => {
+        const updatedAt = clampUpdatedAt(row.updatedAt, serverNow)
+        if (updatedAt !== row.updatedAt) clamped[row.id] = updatedAt
+        return { ...row, updatedAt }
+      })
     total += incoming[table].length
   }
 
-  if (total === 0) return { seq: await readCounter(db), applied: [], conflicts: [] }
+  if (total === 0) return { seq: await readCounter(db), applied: [], conflicts: [], clamped: {} }
   if (total > MAX_ROWS_PER_PUSH) {
     return {
       error: `push too large: ${total} rows`,
       seq: await readCounter(db),
       applied: [],
       conflicts: [],
+      clamped: {},
     }
   }
 
@@ -168,14 +177,14 @@ async function postChanges(db, body) {
     }
   }
 
-  if (!writes.length) return { seq: await readCounter(db), applied, conflicts }
+  if (!writes.length) return { seq: await readCounter(db), applied, conflicts, clamped }
 
   await db.batch([
     db.prepare('UPDATE sync_counter SET value = ? WHERE id = 1').bind(nextSeq),
     ...writes,
   ])
 
-  return { seq: nextSeq, applied, conflicts }
+  return { seq: nextSeq, applied, conflicts, clamped }
 }
 
 async function fetchExisting(db, table, ids) {

@@ -249,6 +249,43 @@ describe('import', () => {
     expect(await repos.entries.listAll()).toEqual([])
   })
 
+  /**
+   * Restoring after an accidental delete is the disaster §8 exists for, so
+   * 'replace' has to be able to bring rows back — delete-wins governs
+   * concurrent merges, where nobody chose, and a restore is somebody choosing.
+   * What must not happen is it happening unannounced, so the plan counts it.
+   */
+  it('counts what a replace would bring back, and only replace brings it back', async () => {
+    const practice = await seed()
+    const snapshot = await exportSnapshot(db)
+    await repos.practices.remove(practice.id)
+
+    const plan = await planImport(db, snapshot)
+    // The practice and its two entries and goal were all tombstoned.
+    expect(plan.resurrects).toBe(4)
+    expect(plan.conflicts.every((item) => item.resurrects)).toBe(true)
+
+    // The default leaves the deletion standing...
+    await applyImport(db, snapshot)
+    expect(await repos.practices.all()).toEqual([])
+
+    // ...and only the explicit choice undoes it.
+    await applyImport(db, snapshot, { strategy: 'replace' })
+    expect(await repos.practices.all()).toHaveLength(1)
+    expect(await repos.entries.listAll()).toHaveLength(2)
+  })
+
+  /** An ordinary conflict is not a resurrection and is not counted as one. */
+  it('does not count an ordinary newer-here row as a resurrection', async () => {
+    const practice = await seed()
+    const snapshot = await exportSnapshot(db)
+    await repos.practices.update(practice.id, { name: 'Changed after the backup' })
+
+    const plan = await planImport(db, snapshot)
+    expect(plan.conflicts).toHaveLength(1)
+    expect(plan.resurrects).toBe(0)
+  })
+
   /** ...and a backup containing a tombstone applies the deletion. */
   it('applies a deletion recorded in the backup', async () => {
     const practice = await seed()
