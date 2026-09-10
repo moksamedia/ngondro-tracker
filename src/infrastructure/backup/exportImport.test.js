@@ -80,6 +80,43 @@ describe('exportSnapshot', () => {
     expect(snapshot.entries.filter((row) => row.deletedAt)).toHaveLength(1)
   })
 
+  /**
+   * The backup folder handle must never travel in a snapshot.
+   *
+   * A directory handle is structured-cloneable, so Dexie stores it happily,
+   * but it is not JSON — it serialises to a plain `{ name, kind }` with none
+   * of its methods. Restored onto any device that object is truthy, so
+   * Settings would report a folder is configured while every write to it
+   * silently failed. A backup that looks healthy and is not is worse than
+   * having none at all.
+   */
+  it('excludes the backup folder handle and other device-local settings', async () => {
+    await repos.settings.set('dayStartHour', 6)
+    await repos.settings.set('persistGranted', true)
+    await repos.settings.set('backupDirHandle', { name: 'Backups', kind: 'directory' })
+
+    const snapshot = await exportSnapshot(db)
+    const keys = snapshot.settings.map((row) => row.key)
+    expect(keys).toContain('dayStartHour')
+    expect(keys).not.toContain('backupDirHandle')
+    expect(keys).not.toContain('persistGranted')
+  })
+
+  /** A snapshot taken before that was fixed still must not restore one. */
+  it('refuses to restore a backup folder handle from an older snapshot', async () => {
+    await seed()
+    const snapshot = await exportSnapshot(db)
+    snapshot.settings.push({
+      key: 'backupDirHandle',
+      value: { name: 'Backups', kind: 'directory' },
+    })
+
+    const restored = createDatabase(`ngondro-restore-${Date.now()}-${counter++}`)
+    await applyImport(restored, snapshot)
+    expect(await restored.settings.get('backupDirHandle')).toBe(undefined)
+    await restored.delete()
+  })
+
   /** `syncState` describes this device, not the practice record. */
   it('excludes device-local sync state', async () => {
     await repos.syncState.setMany({ lastSyncedSeq: 42, token: 'secret' })

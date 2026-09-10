@@ -178,7 +178,7 @@
           <div class="row items-center q-gutter-sm">
             <q-btn outline no-caps icon="folder_open" :label="folderLabel" @click="chooseFolder" />
             <q-btn
-              v-if="values.backupDirHandle"
+              v-if="hasFolder"
               flat
               no-caps
               size="sm"
@@ -187,7 +187,7 @@
               @click="backupNow"
             />
             <q-btn
-              v-if="values.backupDirHandle"
+              v-if="hasFolder"
               flat
               dense
               no-caps
@@ -343,6 +343,7 @@ import {
   downloadFile,
   pickBackupDirectory,
   readFileAsText,
+  isUsableDirectoryHandle,
   supportsDirectoryBackup,
 } from '../infrastructure/backup/fileSystem.js'
 import { runBackup } from '../infrastructure/backup/autoBackup.js'
@@ -426,10 +427,10 @@ const backupStateLabel = computed(() => {
   return `Last backed up ${formatDuration(age.value)} ago.`
 })
 
+const hasFolder = computed(() => isUsableDirectoryHandle(values.value.backupDirHandle))
+
 const folderLabel = computed(() =>
-  values.value.backupDirHandle
-    ? `Folder: ${values.value.backupDirHandle.name}`
-    : 'Choose a backup folder',
+  hasFolder.value ? `Folder: ${values.value.backupDirHandle.name}` : 'Choose a backup folder',
 )
 
 async function exportJson() {

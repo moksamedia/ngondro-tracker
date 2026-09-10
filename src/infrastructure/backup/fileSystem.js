@@ -33,12 +33,24 @@ export async function pickBackupDirectory() {
 }
 
 /**
+ * A handle that came back from JSON rather than from IndexedDB has no methods.
+ * Checking before use keeps a dead one from reading as a configured folder.
+ */
+export function isUsableDirectoryHandle(handle) {
+  return Boolean(
+    handle &&
+    typeof handle.queryPermission === 'function' &&
+    typeof handle.getFileHandle === 'function',
+  )
+}
+
+/**
  * Permission for a stored handle is not permanent — it lapses between
  * sessions, and re-requesting it needs a user gesture. `prompt: false` checks
  * quietly so the UI can show the state without interrupting anyone.
  */
 export async function verifyPermission(handle, { prompt = false } = {}) {
-  if (!handle) return 'none'
+  if (!isUsableDirectoryHandle(handle)) return 'none'
   try {
     const options = { mode: 'readwrite' }
     const current = await handle.queryPermission(options)

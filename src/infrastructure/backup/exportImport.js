@@ -19,6 +19,19 @@ import { formatMalas } from '../../domain/counting.js'
 export const EXPORT_APP = 'ngondro-tracker'
 
 /**
+ * Settings that describe this device rather than the practice record, and
+ * must not travel in a snapshot.
+ *
+ * `backupDirHandle` is the dangerous one. A directory handle is
+ * structured-cloneable, so Dexie stores it happily, but it is not JSON — it
+ * serialises to a plain `{ name, kind }` with none of its methods. Restored
+ * onto any device, that object is truthy, so Settings would report a backup
+ * folder is configured while every write to it silently failed. A backup that
+ * looks healthy and is not is worse than none.
+ */
+export const DEVICE_LOCAL_SETTINGS = Object.freeze(['backupDirHandle', 'persistGranted'])
+
+/**
  * Every table, verbatim, tombstones included.
  *
  * `syncState` is deliberately absent: it describes this device, not the
@@ -32,7 +45,9 @@ export async function exportSnapshot(db) {
     exportedAt: nowInstant(),
   }
   for (const table of ALL_TABLES) {
-    snapshot[table] = await db[table].toArray()
+    const rows = await db[table].toArray()
+    snapshot[table] =
+      table === 'settings' ? rows.filter((row) => !DEVICE_LOCAL_SETTINGS.includes(row.key)) : rows
   }
   snapshot.counts = Object.fromEntries(ALL_TABLES.map((table) => [table, snapshot[table].length]))
   return snapshot
@@ -152,8 +167,11 @@ export async function applyImport(
     }
 
     if (includeSettings && Array.isArray(snapshot.settings)) {
-      await db.settings.bulkPut(snapshot.settings)
-      applied.settings = snapshot.settings.length
+      // Also filtered on the way in, so a snapshot taken before this was
+      // fixed cannot restore a dead directory handle.
+      const restorable = snapshot.settings.filter((row) => !DEVICE_LOCAL_SETTINGS.includes(row.key))
+      await db.settings.bulkPut(restorable)
+      applied.settings = restorable.length
     }
   })
 

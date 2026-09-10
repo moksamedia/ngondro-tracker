@@ -7,12 +7,17 @@
  */
 
 import { exportSnapshot, snapshotToJson, suggestedFilename } from './exportImport.js'
-import { pruneSnapshots, verifyPermission, writeSnapshotToDirectory } from './fileSystem.js'
+import {
+  isUsableDirectoryHandle,
+  pruneSnapshots,
+  verifyPermission,
+  writeSnapshotToDirectory,
+} from './fileSystem.js'
 
 export async function runAutoBackupIfDue({ db, settingsRepo, today }) {
   const settings = await settingsRepo.all()
   const handle = settings.backupDirHandle
-  if (!handle) return { ran: false, reason: 'no-folder' }
+  if (!isUsableDirectoryHandle(handle)) return { ran: false, reason: 'no-folder' }
 
   const lastDay = settings.lastBackupAt ? String(settings.lastBackupAt).slice(0, 10) : null
   if (lastDay === today) return { ran: false, reason: 'already-today' }
