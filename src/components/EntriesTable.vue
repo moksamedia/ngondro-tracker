@@ -35,10 +35,37 @@
       </template>
 
       <template #body-cell-count="cell">
-        <q-td :props="cell" class="text-right">
+        <q-td
+          :props="cell"
+          class="text-right"
+          :class="{ 'ng-entries__editable': !isMeter(cell.row) }"
+        >
           <span :class="{ 'ng-correction': cell.row.count < 0 }">
             {{ formatCount(cell.row.count, { signed: cell.row.count < 0 }) }}
           </span>
+
+          <!-- A meter row's count is derived from the reading chain, so it is
+               not editable here; edit the reading in the dialog instead. -->
+          <q-popup-edit
+            v-if="!isMeter(cell.row)"
+            v-slot="scope"
+            :model-value="cell.row.count"
+            buttons
+            label-set="Save"
+            label-cancel="Cancel"
+            :title="`${formatMediumDate(cell.row.practiceDate)} — ${practice.unit}`"
+            @save="(value) => saveCount(cell.row, value)"
+          >
+            <q-input
+              v-model.number="scope.value"
+              type="number"
+              inputmode="numeric"
+              dense
+              autofocus
+              :hint="malaSize ? formatMalas(scope.value, malaSize, { long: true }) : ''"
+              @keyup.enter="scope.set"
+            />
+          </q-popup-edit>
         </q-td>
       </template>
 
@@ -51,6 +78,23 @@
       <template #body-cell-mode="cell">
         <q-td :props="cell">
           <span class="ng-faint ng-entries__mode">{{ modeLabel(cell.row) }}</span>
+        </q-td>
+      </template>
+
+      <template #body-cell-note="cell">
+        <q-td :props="cell" class="ng-entries__editable">
+          <span :class="{ 'ng-faint': !cell.row.note }">{{ cell.row.note || 'Add a note' }}</span>
+          <q-popup-edit
+            v-slot="scope"
+            :model-value="cell.row.note"
+            buttons
+            label-set="Save"
+            label-cancel="Cancel"
+            title="Note"
+            @save="(value) => saveNote(cell.row, value)"
+          >
+            <q-input v-model="scope.value" dense autofocus autogrow type="textarea" />
+          </q-popup-edit>
         </q-td>
       </template>
 
@@ -152,6 +196,31 @@ const columns = computed(() => [
   { name: 'actions', label: '', field: 'id', align: 'right' },
 ])
 
+function isMeter(entry) {
+  return entry.inputMode === 'meter'
+}
+
+/**
+ * Inline edits go through the same store action as the dialog, so a corrected
+ * count is stamped, marked dirty and replicated exactly like any other write.
+ */
+async function saveCount(entry, value) {
+  const count = Math.round(Number(value))
+  if (!Number.isFinite(count) || count === entry.count) return
+  await practiceStore.updateEntry(entry.id, {
+    count,
+    inputValue: entry.inputMode === 'malas' ? count / (malaSize.value || 108) : count,
+    kind: count < 0 ? 'correction' : entry.kind,
+  })
+  syncStore.requestSync('write')
+}
+
+async function saveNote(entry, value) {
+  if (value === entry.note) return
+  await practiceStore.updateEntry(entry.id, { note: value || '' })
+  syncStore.requestSync('write')
+}
+
 function modeLabel(entry) {
   if (entry.inputMode === 'malas') return `${entry.inputValue} malas`
   if (entry.inputMode === 'meter') return `counter ${formatCount(entry.meterReading)}`
@@ -206,6 +275,14 @@ function exportCsv() {
     top: 0;
     z-index: 1;
     background: var(--ng-paper-raised);
+  }
+}
+
+.ng-entries__editable {
+  cursor: text;
+
+  &:hover {
+    background: rgba(110, 91, 72, 0.06);
   }
 }
 

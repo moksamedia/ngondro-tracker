@@ -149,6 +149,15 @@ export function formatPaceGap(deltaDays) {
 export function formatEstimate(estimate, today) {
   if (!estimate || !estimate.date) return null
   if (estimate.date === 'complete') return { date: null, text: 'Complete' }
+  if (estimate.beyondHorizon) {
+    return {
+      date: null,
+      beyondHorizon: true,
+      text: 'Not at this pace',
+      distance: `more than ${Math.round((estimate.days || 0) / 365.25)} years away`,
+      label: estimate.label,
+    }
+  }
   return {
     date: estimate.date,
     text: formatMediumDate(estimate.date),

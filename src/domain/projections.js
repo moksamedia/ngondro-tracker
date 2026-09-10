@@ -22,6 +22,18 @@ export const DEFAULT_EWMA_HALF_LIFE_DAYS = 21
 export const MIN_ELAPSED_DAYS_FOR_ESTIMATE = 14
 export const MIN_ACTIVE_DAYS_FOR_ESTIMATE = 5
 
+/**
+ * Past this, a projected date stops being information.
+ *
+ * The confidence guard at the near end stops day two projecting completion
+ * next week. This is the same problem at the far end: a practice set aside for
+ * a couple of months has a recent rate near zero, and the arithmetic dutifully
+ * returns a date in the 2080s. It is not wrong, but printing it implies a
+ * precision that is absurd on its face, and it discredits the honest bound
+ * sitting beside it. Past the horizon the app says so in words instead.
+ */
+export const ESTIMATE_HORIZON_YEARS = 30
+
 function clamp(value, low, high) {
   return Math.min(high, Math.max(low, value))
 }
@@ -235,26 +247,42 @@ export function completionEstimates(aggregates, rates, { today } = {}) {
     }
   }
 
+  const horizonDays = ESTIMATE_HORIZON_YEARS * 365.25
+
   const estimates = {}
   for (const key of ['ewma', 'recent', 'overall', 'active']) {
+    const date = estimateCompletion({ remaining, rate: rates[key], today })
+    const days = typeof date === 'string' && date !== 'complete' ? daysBetween(today, date) : null
     estimates[key] = {
       key,
       rate: rates[key],
-      date: estimateCompletion({ remaining, rate: rates[key], today }),
+      date,
+      days,
+      beyondHorizon: days !== null && days > horizonDays,
       label: RATE_LABELS[key].replace('{window}', String(rates.recentWindowDays)),
     }
   }
 
   const bounded = [estimates.recent, estimates.overall].filter(
-    (estimate) => typeof estimate.date === 'string' && estimate.date !== 'complete',
+    (estimate) =>
+      typeof estimate.date === 'string' && estimate.date !== 'complete' && !estimate.beyondHorizon,
   )
-  const dates = bounded.map((estimate) => estimate.date)
-  const bounds = dates.length
-    ? {
-        earliest: bounded.find((estimate) => estimate.date === dates.reduce(minDate)),
-        latest: bounded.find((estimate) => estimate.date === dates.reduce(maxDate)),
-      }
-    : null
+  // A range needs two distinct ends. One surviving estimate — because the
+  // other was dropped past the horizon, or because both landed on the same day
+  // — is a single date, and dressing it up as a range would overstate what is
+  // known just as much as printing one bare date would.
+  const dates = [...new Set(bounded.map((estimate) => estimate.date))]
+  const bounds =
+    dates.length >= 2
+      ? {
+          earliest: bounded.find((estimate) => estimate.date === dates.reduce(minDate)),
+          latest: bounded.find((estimate) => estimate.date === dates.reduce(maxDate)),
+        }
+      : null
+
+  /** The single surviving estimate, when there is no range to show. */
+  const soleEstimate =
+    dates.length === 1 ? bounded.find((estimate) => estimate.date === dates[0]) : null
 
   return {
     complete: false,
@@ -262,6 +290,13 @@ export function completionEstimates(aggregates, rates, { today } = {}) {
     reason: null,
     headline: estimates.ewma,
     bounds,
+    soleEstimate,
+    // True when a bound was dropped for being past the horizon, so the UI can
+    // say the slower end is open-ended rather than silently narrowing the range.
+    boundsOpenEnded: [estimates.recent, estimates.overall].some(
+      (estimate) => estimate.beyondHorizon,
+    ),
+    horizonYears: ESTIMATE_HORIZON_YEARS,
     estimates,
   }
 }

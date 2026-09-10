@@ -354,12 +354,41 @@ describe('completionEstimates', () => {
     )
   })
 
-  /** A range, never a single date — bounded by the recent and overall rates. */
+  /**
+   * A range, never a single date — bounded by the recent and overall rates.
+   * The two only differ once the pace has actually changed, which is the case
+   * the range exists to describe.
+   */
   it('brackets the headline with the recent and overall rates', () => {
+    const entries = [
+      ...everyDay('2025-01-01', '2025-01-31', 50),
+      ...everyDay('2025-02-01', '2025-02-14', 300),
+    ]
+    const aggregates = computeAggregates({
+      practice: practice({ targetCount: 50000 }),
+      entries,
+      today: '2025-02-14',
+    })
+    const rates = computeRates(aggregates, { today: '2025-02-14' })
+    const result = completionEstimates(aggregates, rates, { today: '2025-02-14' })
+
+    expect(result.bounds).not.toBe(null)
+    expect(result.bounds.earliest.date < result.bounds.latest.date).toBe(true)
+    expect(result.bounds.earliest.key).toBe('recent')
+    expect(result.bounds.latest.key).toBe('overall')
+  })
+
+  /**
+   * A steady practice has the same recent and overall rate, so there is no
+   * range to show. Dressing one date up as a range would overstate what is
+   * known just as much as printing a bare date would.
+   */
+  it('reports a single estimate rather than a degenerate range', () => {
     const { aggregates, rates } = mature()
     const result = completionEstimates(aggregates, rates, { today: '2025-02-14' })
-    expect(result.bounds.earliest.date <= result.bounds.latest.date).toBe(true)
-    expect(['recent', 'overall']).toContain(result.bounds.earliest.key)
+    expect(result.bounds).toBe(null)
+    expect(result.soleEstimate).not.toBe(null)
+    expect(result.boundsOpenEnded).toBe(false)
   })
 
   /** Each estimate is labelled in words rather than left as a bare date. */
@@ -368,6 +397,54 @@ describe('completionEstimates', () => {
     const result = completionEstimates(aggregates, rates, { today: '2025-02-14' })
     expect(result.estimates.recent.label).toBe('at your pace over the last 30 days')
     expect(result.estimates.overall.label).toBe('at your pace since you started')
+  })
+
+  /**
+   * The far-end guard, mirroring the confidence guard at the near end.
+   *
+   * A practice set aside for a couple of months has a recent rate near zero,
+   * and the arithmetic dutifully returns a date in the 2080s. Printing it
+   * implies a precision that is absurd on its face and discredits the honest
+   * bound beside it, so past the horizon the app says so in words instead.
+   */
+  it('marks an estimate past the horizon rather than printing the date', () => {
+    // Practised daily for a year, then set aside for three months.
+    const entries = everyDay('2025-01-01', '2025-12-31', 20)
+    const aggregates = computeAggregates({
+      practice: practice({ targetCount: 111111, startedOn: '2025-01-01' }),
+      entries: [...entries, entry('2026-03-31', 75)],
+      today: '2026-03-31',
+    })
+    const rates = computeRates(aggregates, { today: '2026-03-31' })
+    const result = completionEstimates(aggregates, rates, { today: '2026-03-31' })
+
+    expect(result.confident).toBe(true)
+    expect(result.estimates.recent.beyondHorizon).toBe(true)
+    // The over-horizon end is dropped rather than printed, so there is no
+    // range left — only the one surviving estimate...
+    expect(result.bounds).toBe(null)
+    expect(result.soleEstimate.key).toBe('overall')
+    // ...and the UI is told the slower end is open-ended, not simply absent.
+    expect(result.boundsOpenEnded).toBe(true)
+  })
+
+  /** An ordinary estimate is well inside the horizon and unaffected. */
+  it('leaves an ordinary estimate alone', () => {
+    const aggregates = computeAggregates({
+      practice: practice({ targetCount: 10000 }),
+      entries: everyDay('2025-01-01', '2025-02-14', 100),
+      today: '2025-02-14',
+    })
+    const result = completionEstimates(
+      aggregates,
+      computeRates(aggregates, { today: '2025-02-14' }),
+      {
+        today: '2025-02-14',
+      },
+    )
+    expect(result.boundsOpenEnded).toBe(false)
+    expect(result.estimates.ewma.beyondHorizon).toBe(false)
+    expect(result.estimates.overall.beyondHorizon).toBe(false)
   })
 
   /** A finished practice reports completion, not an estimate. */

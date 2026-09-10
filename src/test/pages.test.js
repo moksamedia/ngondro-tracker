@@ -15,6 +15,7 @@
  */
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { eachDay } from '../domain/dateUtils.js'
 import { createHarness, mountPage, seedPractice } from './mountPage.js'
 import OverviewPage from '../pages/OverviewPage.vue'
 import PracticesPage from '../pages/PracticesPage.vue'
@@ -82,6 +83,40 @@ describe('OverviewPage', () => {
     expect(text).toContain('Estimated completion')
     // A range, never a bare date.
     expect(text).toMatch(/at your (recent pace|pace)/)
+  })
+
+  /**
+   * The far-end guard, as the practitioner sees it. A practice set aside for
+   * months projects a date decades out; printing it would discredit the honest
+   * estimate beside it, so the page says so in words.
+   */
+  it('does not print a completion date decades away for a paused practice', async () => {
+    const practice = await seedPractice(harness.repos, {
+      days: 0,
+      startedOn: '2025-01-01',
+      targetCount: 111111,
+    })
+    // Practised daily through to the end of March, then set aside — until a
+    // single token session today, which is all the recent window can see.
+    for (const date of eachDay('2025-01-01', '2025-03-31')) {
+      await harness.repos.entries.create({ practiceId: practice.id, practiceDate: date, count: 20 })
+    }
+    await harness.repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-06-11',
+      count: 75,
+    })
+    await harness.practiceStore.loadAll()
+
+    const wrapper = mountPage(OverviewPage, harness)
+    const text = wrapper.text()
+
+    // The headline is words rather than a date in the 2090s...
+    expect(text).toContain('Not at this pace')
+    // ...and the slower end is described as open-ended rather than silently
+    // dropped, so the range does not appear narrower than it is.
+    expect(text).toContain('more than 30 years away')
+    expect(text).toContain('the practice has largely paused')
   })
 })
 

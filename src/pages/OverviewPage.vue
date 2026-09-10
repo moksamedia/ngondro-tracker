@@ -65,11 +65,37 @@
         </div>
       </div>
     </div>
+
+    <!-- On a desktop viewport quick add is always visible in the working
+         column, so this never appears. Below that it collapses below the fold,
+         and logging a session must still be one tap. -->
+    <q-page-sticky
+      v-if="$q.screen.lt.md && !showFirstRun"
+      position="bottom-right"
+      :offset="[18, 18]"
+    >
+      <q-btn
+        fab
+        icon="add"
+        color="primary"
+        aria-label="Log a session"
+        @click="quickAddOpen = true"
+      />
+    </q-page-sticky>
+
+    <q-dialog v-model="quickAddOpen" position="bottom">
+      <q-card flat class="ng-card ng-quickadd-sheet">
+        <q-card-section>
+          <QuickAdd @logged="quickAddOpen = false" />
+        </q-card-section>
+      </q-card>
+    </q-dialog>
   </q-page>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useQuasar } from 'quasar'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSettingsStore } from '../stores/settings-store.js'
 import PracticeCard from '../components/PracticeCard.vue'
@@ -79,8 +105,11 @@ import FirstRunPanel from '../components/FirstRunPanel.vue'
 import CumulativeChart from '../components/charts/CumulativeChart.vue'
 import CalendarHeatmap from '../components/charts/CalendarHeatmap.vue'
 
+const $q = useQuasar()
 const practiceStore = usePracticeStore()
 const settingsStore = useSettingsStore()
+
+const quickAddOpen = ref(false)
 
 const today = computed(() => settingsStore.today)
 
@@ -116,5 +145,10 @@ const hasHistory = computed(() => practiceStore.entries.length > 0)
   .ng-sticky {
     position: static;
   }
+}
+
+.ng-quickadd-sheet {
+  width: 520px;
+  max-width: 96vw;
 }
 </style>

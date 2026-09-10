@@ -149,6 +149,8 @@ const props = defineProps({
   practiceId: { type: String, default: null },
 })
 
+const emit = defineEmits(['logged'])
+
 const $q = useQuasar()
 const practiceStore = usePracticeStore()
 const settingsStore = useSettingsStore()
@@ -285,6 +287,7 @@ async function record(payload) {
     notifyRecorded(entry)
     reset()
     syncStore.requestSync('write')
+    emit('logged', entry)
   } finally {
     saving.value = false
   }
