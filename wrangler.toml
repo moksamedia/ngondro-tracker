@@ -1,0 +1,23 @@
+name = "ngondro"
+main = "server/index.js"
+compatibility_date = "2025-09-01"
+
+# One origin serves the built application and the sync API, so there is no
+# CORS to configure. Static assets are matched first; only /api/* reaches the
+# Worker script.
+[assets]
+directory = "./dist/pwa"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+# Create with:  wrangler d1 create ngondro
+# then paste the returned id below.
+[[d1_databases]]
+binding = "DB"
+database_name = "ngondro"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "server/migrations"
+
+# The pairing token is a secret, never a var:
+#   wrangler secret put SYNC_TOKEN

@@ -1,0 +1,152 @@
+// A practice journal, not a fitness tracker.
+//
+// Quiet typography, generous spacing, restrained colour. No badges, no
+// celebration, no chain-breaking warnings. Progress is stated plainly: the
+// number, the target, the estimate, the pace.
+
+:root {
+  // A bookish serif for figures and headings, drawn from what the system
+  // already has. No webfont request, so the shell renders identically with
+  // the network off.
+  --ng-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --ng-paper: #faf8f5;
+  --ng-paper-raised: #ffffff;
+  --ng-ink: #2b2724;
+  --ng-ink-soft: #6b625b;
+  --ng-ink-faint: #9a9089;
+  --ng-rule: #e6e0d8;
+  --ng-grid: #efeae3;
+}
+
+body.body--dark {
+  --ng-paper: #141210;
+  --ng-paper-raised: #1c1917;
+  --ng-ink: #ece6e0;
+  --ng-ink-soft: #a49a91;
+  --ng-ink-faint: #6f665e;
+  --ng-rule: #2e2926;
+  --ng-grid: #262220;
+}
+
+body {
+  background: var(--ng-paper);
+  color: var(--ng-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+// ---- typography ----
+
+.ng-figure {
+  font-family: var(--ng-serif);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+.ng-figure--xl { font-size: 2.75rem; }
+.ng-figure--lg { font-size: 1.9rem; }
+.ng-figure--md { font-size: 1.35rem; }
+
+.ng-title {
+  font-family: var(--ng-serif);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.ng-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ng-ink-faint);
+  font-weight: 500;
+}
+
+.ng-muted { color: var(--ng-ink-soft); }
+.ng-faint { color: var(--ng-ink-faint); }
+.ng-tnum { font-variant-numeric: tabular-nums; }
+
+// ---- surfaces ----
+
+.ng-card {
+  background: var(--ng-paper-raised);
+  border: 1px solid var(--ng-rule);
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.ng-rule { border-top: 1px solid var(--ng-rule); }
+
+.ng-section-title {
+  font-family: var(--ng-serif);
+  font-size: 1.05rem;
+  color: var(--ng-ink-soft);
+  margin: 0 0 12px;
+}
+
+// Quasar's default card shadow reads as a product dashboard; flatten it.
+.q-card.ng-card { box-shadow: none; }
+
+.q-page {
+  padding-bottom: 48px;
+}
+
+// ---- status chips: stated, not celebrated ----
+
+.ng-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  padding: 2px 9px;
+  border-radius: 3px;
+  border: 1px solid var(--ng-rule);
+  color: var(--ng-ink-soft);
+  background: transparent;
+  white-space: nowrap;
+}
+
+.ng-chip--ahead { border-color: rgba(110, 139, 106, 0.5); color: #5c7a58; }
+.ng-chip--behind { border-color: rgba(193, 135, 59, 0.5); color: #9c6c2e; }
+.ng-chip--overdue { border-color: rgba(156, 74, 60, 0.5); color: #9c4a3c; }
+
+body.body--dark {
+  .ng-chip--ahead { color: #8fae8a; }
+  .ng-chip--behind { color: #d6a35c; }
+  .ng-chip--overdue { color: #c47a68; }
+}
+
+// ---- tables ----
+
+.ng-table {
+  .q-table th {
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ng-ink-faint);
+    font-weight: 500;
+  }
+  .q-table td { font-variant-numeric: tabular-nums; }
+  .q-table tbody td { border-color: var(--ng-grid); }
+}
+
+.ng-correction { color: var(--ng-ink-soft); font-style: italic; }
+
+// ---- layout ----
+
+.ng-page-wrap {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 28px 24px 0;
+}
+
+@media (max-width: 599px) {
+  .ng-page-wrap { padding: 16px 12px 0; }
+  .ng-figure--xl { font-size: 2.1rem; }
+}
+
+.ng-drawer-link {
+  border-radius: 4px;
+  margin: 1px 8px;
+  min-height: 40px;
+}
