@@ -14,27 +14,27 @@ export const DEFAULT_MALA_SIZE = 108
 export const INPUT_MODES = Object.freeze(['count', 'malas', 'meter'])
 export const ENTRY_KINDS = Object.freeze(['accumulation', 'correction'])
 
-function safeMalaSize (malaSize) {
+function safeMalaSize(malaSize) {
   const size = Number(malaSize)
   return Number.isFinite(size) && size > 0 ? Math.trunc(size) : DEFAULT_MALA_SIZE
 }
 
 /** Malas -> repetitions. Fractional malas are allowed and rounded. */
-export function countFromMalas (malas, malaSize = DEFAULT_MALA_SIZE) {
+export function countFromMalas(malas, malaSize = DEFAULT_MALA_SIZE) {
   const value = Number(malas)
   if (!Number.isFinite(value)) return 0
   return Math.round(value * safeMalaSize(malaSize))
 }
 
 /** Repetitions -> malas, fractional. For display, not for storage. */
-export function malasFromCount (count, malaSize = DEFAULT_MALA_SIZE) {
+export function malasFromCount(count, malaSize = DEFAULT_MALA_SIZE) {
   const value = Number(count)
   if (!Number.isFinite(value)) return 0
   return value / safeMalaSize(malaSize)
 }
 
 /** Whole malas plus leftover repetitions, sign preserved separately. */
-export function splitMalas (count, malaSize = DEFAULT_MALA_SIZE) {
+export function splitMalas(count, malaSize = DEFAULT_MALA_SIZE) {
   const size = safeMalaSize(malaSize)
   const value = Math.trunc(Number(count) || 0)
   const negative = value < 0
@@ -43,7 +43,7 @@ export function splitMalas (count, malaSize = DEFAULT_MALA_SIZE) {
     negative,
     malas: Math.floor(magnitude / size),
     remainder: magnitude % size,
-    malaSize: size
+    malaSize: size,
   }
 }
 
@@ -51,7 +51,7 @@ export function splitMalas (count, malaSize = DEFAULT_MALA_SIZE) {
  * "3 malas", "3 malas + 12", "84". Terse because it sits next to the raw
  * count in tables and cards rather than replacing it.
  */
-export function formatMalas (count, malaSize = DEFAULT_MALA_SIZE, { long = false } = {}) {
+export function formatMalas(count, malaSize = DEFAULT_MALA_SIZE, { long = false } = {}) {
   const { negative, malas, remainder } = splitMalas(count, malaSize)
   const sign = negative ? '−' : ''
   const unit = long ? (malas === 1 ? ' mala' : ' malas') : ' ma'
@@ -61,12 +61,12 @@ export function formatMalas (count, malaSize = DEFAULT_MALA_SIZE, { long = false
 }
 
 /** The shortcuts offered beside the number pad. */
-export function quickAddOptions (malaSize = DEFAULT_MALA_SIZE) {
+export function quickAddOptions(malaSize = DEFAULT_MALA_SIZE) {
   const size = safeMalaSize(malaSize)
   return [
     { label: '+1 mala', inputMode: 'malas', inputValue: 1, count: size },
     { label: '+5 malas', inputMode: 'malas', inputValue: 5, count: size * 5 },
-    { label: '+100', inputMode: 'count', inputValue: 100, count: 100 }
+    { label: '+100', inputMode: 'count', inputValue: 100, count: 100 },
   ]
 }
 
@@ -76,12 +76,12 @@ export function quickAddOptions (malaSize = DEFAULT_MALA_SIZE) {
  * `meter` mode needs the previous reading, which only the caller knows —
  * see `recomputeMeterChain` for how that is resolved across a whole practice.
  */
-export function resolveEntryCount ({
+export function resolveEntryCount({
   inputMode = 'count',
   inputValue = 0,
   meterReading = null,
   malaSize = DEFAULT_MALA_SIZE,
-  previousReading = null
+  previousReading = null,
 } = {}) {
   if (inputMode === 'malas') return countFromMalas(inputValue, malaSize)
   if (inputMode === 'meter') {
@@ -104,7 +104,7 @@ export function resolveEntryCount ({
  * fall through to `createdAt` and then `id`, so the order never depends on
  * which order IndexedDB happened to return rows in.
  */
-export function orderEntriesChronologically (entries) {
+export function orderEntriesChronologically(entries) {
   return [...entries].sort((a, b) => {
     if (a.practiceDate !== b.practiceDate) return a.practiceDate < b.practiceDate ? -1 : 1
     const occurred = compareInstants(a.occurredAt || null, b.occurredAt || null)
@@ -131,17 +131,16 @@ export function orderEntriesChronologically (entries) {
  *
  * Returns one result per meter entry, in chronological order.
  */
-export function recomputeMeterChain (entries) {
+export function recomputeMeterChain(entries) {
   const ordered = orderEntriesChronologically(
-    entries.filter((entry) => entry.inputMode === 'meter' && !entry.deletedAt)
+    entries.filter((entry) => entry.inputMode === 'meter' && !entry.deletedAt),
   )
   let previousReading = null
   return ordered.map((entry) => {
     const reading = Number(entry.meterReading)
     const isBaseline = previousReading === null
-    const count = isBaseline || !Number.isFinite(reading)
-      ? 0
-      : Math.round(reading - previousReading)
+    const count =
+      isBaseline || !Number.isFinite(reading) ? 0 : Math.round(reading - previousReading)
     const result = {
       id: entry.id,
       reading: Number.isFinite(reading) ? reading : null,
@@ -150,7 +149,7 @@ export function recomputeMeterChain (entries) {
       isBaseline,
       // A reading below the one before it means the clicker was reset, rolled
       // over, or mistyped. Guessing which would be worse than surfacing it.
-      decreased: !isBaseline && Number.isFinite(reading) && reading < previousReading
+      decreased: !isBaseline && Number.isFinite(reading) && reading < previousReading,
     }
     if (Number.isFinite(reading)) previousReading = reading
     return result
@@ -161,7 +160,7 @@ export function recomputeMeterChain (entries) {
  * The chain applied: the same entries back, with meter counts corrected.
  * Non-meter entries pass through untouched.
  */
-export function applyMeterChain (entries) {
+export function applyMeterChain(entries) {
   const byId = new Map(recomputeMeterChain(entries).map((link) => [link.id, link]))
   return entries.map((entry) => {
     const link = byId.get(entry.id)
@@ -171,20 +170,20 @@ export function applyMeterChain (entries) {
 }
 
 /** Meter entries whose reading went backwards, for the UI to flag. */
-export function meterAnomalies (entries) {
+export function meterAnomalies(entries) {
   return recomputeMeterChain(entries).filter((link) => link.decreased)
 }
 
 /** The most recent meter reading at or before a point in the chain. */
-export function previousReadingFor (entries, candidate) {
+export function previousReadingFor(entries, candidate) {
   const ordered = orderEntriesChronologically(
     entries.filter(
       (entry) =>
         entry.inputMode === 'meter' &&
         !entry.deletedAt &&
         entry.id !== candidate.id &&
-        Number.isFinite(Number(entry.meterReading))
-    )
+        Number.isFinite(Number(entry.meterReading)),
+    ),
   )
   let previous = null
   for (const entry of ordered) {

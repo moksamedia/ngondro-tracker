@@ -38,7 +38,7 @@ describe('practiceDateFor', () => {
   it('collapses to calendar days when dayStartHour is 0', () => {
     expect(practiceDateFor('2025-06-11T19:45:00Z', 0, KATHMANDU)).toBe('2025-06-12')
     expect(practiceDateFor('2025-06-11T19:45:00Z', 0, KATHMANDU)).toBe(
-      civilDate('2025-06-11T19:45:00Z', KATHMANDU)
+      civilDate('2025-06-11T19:45:00Z', KATHMANDU),
     )
   })
 
@@ -112,7 +112,7 @@ describe('daylight saving', () => {
       month: 6,
       day: 12,
       hour: 1,
-      minute: 30
+      minute: 30,
     })
   })
 })

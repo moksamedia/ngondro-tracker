@@ -22,12 +22,12 @@ export const DEFAULT_EWMA_HALF_LIFE_DAYS = 21
 export const MIN_ELAPSED_DAYS_FOR_ESTIMATE = 14
 export const MIN_ACTIVE_DAYS_FOR_ESTIMATE = 5
 
-function clamp (value, low, high) {
+function clamp(value, low, high) {
   return Math.min(high, Math.max(low, value))
 }
 
 /** Net count per practice day. Deleted rows never reach a chart from here. */
-export function dailyTotals (entries) {
+export function dailyTotals(entries) {
   const byDate = new Map()
   for (const entry of entries) {
     if (entry.deletedAt) continue
@@ -38,7 +38,7 @@ export function dailyTotals (entries) {
 }
 
 /** A dense day-by-day series across a span, zero-filled. */
-export function denseSeries (byDate, from, to) {
+export function denseSeries(byDate, from, to) {
   if (!from || !to || daysBetween(from, to) < 0) return []
   return eachDay(from, to).map((date) => ({ date, count: byDate.get(date) || 0 }))
 }
@@ -52,7 +52,7 @@ export function denseSeries (byDate, from, to) {
  *   elapsedDays = daysBetween(start, today) + 1
  *   consistency = activeDays / elapsedDays
  */
-export function computeAggregates ({ practice, entries = [], activeGoal = null, today }) {
+export function computeAggregates({ practice, entries = [], activeGoal = null, today }) {
   const byDate = dailyTotals(entries)
   const dates = [...byDate.keys()].sort()
   const firstEntryDate = dates[0] || null
@@ -97,14 +97,19 @@ export function computeAggregates ({ practice, entries = [], activeGoal = null, 
     complete: target !== null && total >= target,
     elapsedDays,
     activeDays,
-    consistency
+    consistency,
   }
 }
 
-function firstNumber (...candidates) {
+function firstNumber(...candidates) {
   for (const candidate of candidates) {
     const value = Number(candidate)
-    if (candidate !== null && candidate !== undefined && candidate !== '' && Number.isFinite(value)) {
+    if (
+      candidate !== null &&
+      candidate !== undefined &&
+      candidate !== '' &&
+      Number.isFinite(value)
+    ) {
       return value
     }
   }
@@ -118,7 +123,7 @@ function firstNumber (...candidates) {
  * few half-lives, which is precisely the window where a new practitioner is
  * looking at the number. Dividing by the accumulated weight removes that.
  */
-export function ewma (series, halfLifeDays = DEFAULT_EWMA_HALF_LIFE_DAYS) {
+export function ewma(series, halfLifeDays = DEFAULT_EWMA_HALF_LIFE_DAYS) {
   if (!series.length) return 0
   const halfLife = Number(halfLifeDays) > 0 ? Number(halfLifeDays) : DEFAULT_EWMA_HALF_LIFE_DAYS
   const alpha = 1 - Math.pow(2, -1 / halfLife)
@@ -132,7 +137,7 @@ export function ewma (series, halfLifeDays = DEFAULT_EWMA_HALF_LIFE_DAYS) {
 }
 
 /** Sum of the trailing window ending on `today`, inclusive. */
-export function windowSum (byDate, today, windowDays) {
+export function windowSum(byDate, today, windowDays) {
   const from = addDays(today, -(windowDays - 1))
   let sum = 0
   for (const date of eachDay(from, today)) sum += byDate.get(date) || 0
@@ -144,11 +149,14 @@ export function windowSum (byDate, today, windowDays) {
  * only. Each answers a different question and the difference between them is
  * the honest measure of how noisy the estimate is.
  */
-export function computeRates (aggregates, {
-  recentWindowDays = DEFAULT_RECENT_WINDOW_DAYS,
-  ewmaHalfLifeDays = DEFAULT_EWMA_HALF_LIFE_DAYS,
-  today
-} = {}) {
+export function computeRates(
+  aggregates,
+  {
+    recentWindowDays = DEFAULT_RECENT_WINDOW_DAYS,
+    ewmaHalfLifeDays = DEFAULT_EWMA_HALF_LIFE_DAYS,
+    today,
+  } = {},
+) {
   const { byDate, series, loggedTotal, elapsedDays, activeDays } = aggregates
   const window = Math.max(1, Math.trunc(Number(recentWindowDays) || DEFAULT_RECENT_WINDOW_DAYS))
   return {
@@ -160,11 +168,14 @@ export function computeRates (aggregates, {
     recent: windowSum(byDate, today, window) / window,
     // The headline: recent enough to track a change of pace, smooth enough
     // not to lurch after one big session.
-    ewma: ewma(series.filter((point) => point.date <= today), ewmaHalfLifeDays),
+    ewma: ewma(
+      series.filter((point) => point.date <= today),
+      ewmaHalfLifeDays,
+    ),
     // What you do on the days you actually sit down.
     active: activeDays > 0 ? loggedTotal / activeDays : 0,
     recentWindowDays: window,
-    ewmaHalfLifeDays
+    ewmaHalfLifeDays,
   }
 }
 
@@ -173,7 +184,7 @@ export function computeRates (aggregates, {
  *             : rate <= 0      ? null
  *             : today + ceil(remaining / rate) days
  */
-export function estimateCompletion ({ remaining, rate, today }) {
+export function estimateCompletion({ remaining, rate, today }) {
   if (remaining === null) return null
   if (remaining <= 0) return 'complete'
   if (!Number.isFinite(rate) || rate <= 0) return null
@@ -184,7 +195,7 @@ const RATE_LABELS = Object.freeze({
   ewma: 'at your recent pace',
   recent: 'at your pace over the last {window} days',
   overall: 'at your pace since you started',
-  active: 'on the days you practise'
+  active: 'on the days you practise',
 })
 
 /**
@@ -195,11 +206,18 @@ const RATE_LABELS = Object.freeze({
  * which bracket "if the last month continues" against "if the whole history
  * repeats". Each is labelled in words rather than left as a bare date.
  */
-export function completionEstimates (aggregates, rates, { today } = {}) {
+export function completionEstimates(aggregates, rates, { today } = {}) {
   const { remaining, elapsedDays, activeDays } = aggregates
 
   if (remaining !== null && remaining <= 0) {
-    return { complete: true, confident: true, reason: null, headline: null, bounds: null, estimates: {} }
+    return {
+      complete: true,
+      confident: true,
+      reason: null,
+      headline: null,
+      bounds: null,
+      estimates: {},
+    }
   }
 
   // Without this, day two of practice projects completion next week, which is
@@ -213,7 +231,7 @@ export function completionEstimates (aggregates, rates, { today } = {}) {
       detail: `Estimates appear after ${MIN_ELAPSED_DAYS_FOR_ESTIMATE} days and ${MIN_ACTIVE_DAYS_FOR_ESTIMATE} days of practice.`,
       headline: null,
       bounds: null,
-      estimates: {}
+      estimates: {},
     }
   }
 
@@ -223,16 +241,18 @@ export function completionEstimates (aggregates, rates, { today } = {}) {
       key,
       rate: rates[key],
       date: estimateCompletion({ remaining, rate: rates[key], today }),
-      label: RATE_LABELS[key].replace('{window}', String(rates.recentWindowDays))
+      label: RATE_LABELS[key].replace('{window}', String(rates.recentWindowDays)),
     }
   }
 
-  const bounded = [estimates.recent, estimates.overall].filter((estimate) => typeof estimate.date === 'string' && estimate.date !== 'complete')
+  const bounded = [estimates.recent, estimates.overall].filter(
+    (estimate) => typeof estimate.date === 'string' && estimate.date !== 'complete',
+  )
   const dates = bounded.map((estimate) => estimate.date)
   const bounds = dates.length
     ? {
         earliest: bounded.find((estimate) => estimate.date === dates.reduce(minDate)),
-        latest: bounded.find((estimate) => estimate.date === dates.reduce(maxDate))
+        latest: bounded.find((estimate) => estimate.date === dates.reduce(maxDate)),
       }
     : null
 
@@ -242,7 +262,7 @@ export function completionEstimates (aggregates, rates, { today } = {}) {
     reason: null,
     headline: estimates.ewma,
     bounds,
-    estimates
+    estimates,
   }
 }
 
@@ -253,12 +273,27 @@ export function completionEstimates (aggregates, rates, { today } = {}) {
  * someone who practises four days a week needs roughly 700 on the days they
  * sit down, not the 400/day the naive arithmetic suggests.
  */
-export function requiredPace ({ remaining, today, targetDate, consistency = 0, malaSize = DEFAULT_MALA_SIZE }) {
+export function requiredPace({
+  remaining,
+  today,
+  targetDate,
+  consistency = 0,
+  malaSize = DEFAULT_MALA_SIZE,
+}) {
   if (!targetDate || remaining === null) return null
   const daysLeft = daysBetween(today, targetDate)
 
   if (remaining <= 0) {
-    return { complete: true, overdue: false, daysLeft, perDay: 0, perWeek: 0, perMonth: 0, perActiveDay: 0, malas: zeroMalas() }
+    return {
+      complete: true,
+      overdue: false,
+      daysLeft,
+      perDay: 0,
+      perWeek: 0,
+      perMonth: 0,
+      perActiveDay: 0,
+      malas: zeroMalas(),
+    }
   }
   if (daysLeft <= 0) {
     return {
@@ -271,7 +306,7 @@ export function requiredPace ({ remaining, today, targetDate, consistency = 0, m
       perWeek: null,
       perMonth: null,
       perActiveDay: null,
-      malas: null
+      malas: null,
     }
   }
 
@@ -293,12 +328,12 @@ export function requiredPace ({ remaining, today, targetDate, consistency = 0, m
       perDay: malasFromCount(perDay, malaSize),
       perWeek: malasFromCount(perWeek, malaSize),
       perMonth: malasFromCount(perMonth, malaSize),
-      perActiveDay: perActiveDay === null ? null : malasFromCount(perActiveDay, malaSize)
-    }
+      perActiveDay: perActiveDay === null ? null : malasFromCount(perActiveDay, malaSize),
+    },
   }
 }
 
-function zeroMalas () {
+function zeroMalas() {
   return { perDay: 0, perWeek: 0, perMonth: 0, perActiveDay: 0 }
 }
 
@@ -308,19 +343,27 @@ function zeroMalas () {
  * "Four days behind pace" is legible. "1,847 counts behind" makes the user do
  * arithmetic to find out whether that is a bad afternoon or a lost month.
  */
-export function onTrackStatus ({ practice, activeGoal, aggregates, today, targetDate }) {
+export function onTrackStatus({ practice, activeGoal, aggregates, today, targetDate }) {
   const goalDate = targetDate ?? activeGoal?.targetDate ?? null
   const { total, target } = aggregates
   if (!goalDate || target === null) return null
 
-  const planStart = (activeGoal?.createdAt ? activeGoal.createdAt.slice(0, 10) : null) || practice?.startedOn || aggregates.start
+  const planStart =
+    (activeGoal?.createdAt ? activeGoal.createdAt.slice(0, 10) : null) ||
+    practice?.startedOn ||
+    aggregates.start
   const totalSpan = daysBetween(planStart, goalDate)
   const elapsedSpan = daysBetween(planStart, today)
   const ratio = totalSpan > 0 ? clamp(elapsedSpan / totalSpan, 0, 1) : 1
   const expected = target * ratio
   const deltaCount = total - expected
 
-  const pace = requiredPace({ remaining: aggregates.remaining, today, targetDate: goalDate, consistency: aggregates.consistency })
+  const pace = requiredPace({
+    remaining: aggregates.remaining,
+    today,
+    targetDate: goalDate,
+    consistency: aggregates.consistency,
+  })
   const perDay = pace && pace.perDay ? pace.perDay : 0
   const deltaDays = perDay > 0 ? deltaCount / perDay : 0
 
@@ -333,7 +376,7 @@ export function onTrackStatus ({ practice, activeGoal, aggregates, today, target
     deltaCount,
     deltaDays,
     overdue: Boolean(pace?.overdue),
-    status: deltaDays >= 1 ? 'ahead' : deltaDays <= -1 ? 'behind' : 'on track'
+    status: deltaDays >= 1 ? 'ahead' : deltaDays <= -1 ? 'behind' : 'on track',
   }
 }
 
@@ -345,7 +388,7 @@ export function onTrackStatus ({ practice, activeGoal, aggregates, today, target
  * lets a gap pass without resetting the count, and today never breaks a
  * streak — the day is not over yet.
  */
-export function computeStreaks ({ byDate, start, today, restDayAllowance = 0 }) {
+export function computeStreaks({ byDate, start, today, restDayAllowance = 0 }) {
   const allowance = Math.max(0, Math.trunc(Number(restDayAllowance) || 0))
   const days = eachDay(start, today)
   const active = (date) => (byDate.get(date) || 0) > 0
@@ -390,7 +433,7 @@ export function computeStreaks ({ byDate, start, today, restDayAllowance = 0 }) 
   return { current, longest, restDayAllowance: allowance, trailingGap }
 }
 
-function countTrailingInactive (byDate, days) {
+function countTrailingInactive(byDate, days) {
   let count = 0
   for (let index = days.length - 1; index >= 0; index -= 1) {
     if ((byDate.get(days[index]) || 0) > 0) break
@@ -400,10 +443,12 @@ function countTrailingInactive (byDate, days) {
 }
 
 /** Descriptive statistics for the practice-detail panel. */
-export function computeStatistics ({ entries = [], aggregates }) {
+export function computeStatistics({ entries = [], aggregates }) {
   const live = entries.filter((entry) => !entry.deletedAt)
   const sessions = live.filter((entry) => Number(entry.count) > 0)
-  const durations = live.map((entry) => Number(entry.durationMinutes) || 0).filter((minutes) => minutes > 0)
+  const durations = live
+    .map((entry) => Number(entry.durationMinutes) || 0)
+    .filter((minutes) => minutes > 0)
   const totalMinutes = durations.reduce((sum, minutes) => sum + minutes, 0)
 
   let bestDay = null
@@ -419,7 +464,7 @@ export function computeStatistics ({ entries = [], aggregates }) {
     averagePerActiveDay: aggregates.activeDays ? aggregates.loggedTotal / aggregates.activeDays : 0,
     totalMinutes,
     sessionsWithDuration: durations.length,
-    averageMinutes: durations.length ? totalMinutes / durations.length : 0
+    averageMinutes: durations.length ? totalMinutes / durations.length : 0,
   }
 }
 
@@ -427,12 +472,18 @@ export function computeStatistics ({ entries = [], aggregates }) {
  * Everything the practice detail page and the overview card need, from one
  * call. Composed of the functions above so each stays independently testable.
  */
-export function projectPractice ({ practice, entries = [], activeGoal = null, today, settings = {} }) {
+export function projectPractice({
+  practice,
+  entries = [],
+  activeGoal = null,
+  today,
+  settings = {},
+}) {
   const aggregates = computeAggregates({ practice, entries, activeGoal, today })
   const rates = computeRates(aggregates, {
     recentWindowDays: settings.recentWindowDays ?? DEFAULT_RECENT_WINDOW_DAYS,
     ewmaHalfLifeDays: settings.ewmaHalfLifeDays ?? DEFAULT_EWMA_HALF_LIFE_DAYS,
-    today
+    today,
   })
   const completion = completionEstimates(aggregates, rates, { today })
   const targetDate = activeGoal?.targetDate || null
@@ -441,14 +492,14 @@ export function projectPractice ({ practice, entries = [], activeGoal = null, to
     today,
     targetDate,
     consistency: aggregates.consistency,
-    malaSize: practice?.malaSize || DEFAULT_MALA_SIZE
+    malaSize: practice?.malaSize || DEFAULT_MALA_SIZE,
   })
   const onTrack = onTrackStatus({ practice, activeGoal, aggregates, today })
   const streaks = computeStreaks({
     byDate: aggregates.byDate,
     start: aggregates.start,
     today,
-    restDayAllowance: settings.restDayAllowance ?? 0
+    restDayAllowance: settings.restDayAllowance ?? 0,
   })
   const statistics = computeStatistics({ entries, aggregates })
 

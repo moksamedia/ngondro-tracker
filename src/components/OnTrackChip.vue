@@ -8,7 +8,7 @@ import { formatPaceGap } from '../domain/formatting.js'
 
 const props = defineProps({
   onTrack: { type: Object, default: null },
-  pace: { type: Object, default: null }
+  pace: { type: Object, default: null },
 })
 
 /**

@@ -27,7 +27,10 @@
           <div class="col-12 col-sm-6 col-md-3">
             <q-select
               :model-value="values.weekStart"
-              :options="[{ label: 'Monday', value: 'monday' }, { label: 'Sunday', value: 'sunday' }]"
+              :options="[
+                { label: 'Monday', value: 'monday' },
+                { label: 'Sunday', value: 'sunday' },
+              ]"
               outlined
               dense
               emit-value
@@ -45,11 +48,11 @@
               type="number"
               inputmode="numeric"
               label="Rest days allowed"
-              @update:model-value="(v) => save('restDayAllowance', Math.max(0, Math.trunc(Number(v) || 0)))"
+              @update:model-value="
+                (v) => save('restDayAllowance', Math.max(0, Math.trunc(Number(v) || 0)))
+              "
             />
-            <p class="ng-settings__hint">
-              Missed days a streak tolerates before it restarts.
-            </p>
+            <p class="ng-settings__hint">Missed days a streak tolerates before it restarts.</p>
           </div>
 
           <div class="col-12 col-sm-6 col-md-3">
@@ -128,15 +131,15 @@
         </div>
 
         <p class="ng-settings__hint ng-settings__hint--wide">
-          Without persistent storage a browser may clear this database on its own —
-          Safari does so after roughly a week of inactivity, which for a practice
-          logged a few times a week is an entirely ordinary gap. Keep a backup
-          regardless: sync copies data between devices, but it copies mistakes just
-          as faithfully.
+          Without persistent storage a browser may clear this database on its own — Safari does so
+          after roughly a week of inactivity, which for a practice logged a few times a week is an
+          entirely ordinary gap. Keep a backup regardless: sync copies data between devices, but it
+          copies mistakes just as faithfully.
         </p>
 
         <p v-if="estimate" class="ng-faint ng-settings__hint">
-          Using {{ formatBytes(estimate.usage) }} of about {{ formatBytes(estimate.quota) }} available.
+          Using {{ formatBytes(estimate.usage) }} of about
+          {{ formatBytes(estimate.quota) }} available.
         </p>
       </section>
 
@@ -149,24 +152,31 @@
         </div>
 
         <div class="row q-gutter-sm q-mt-md">
-          <q-btn unelevated color="primary" no-caps icon="download" label="Export JSON" @click="exportJson" />
+          <q-btn
+            unelevated
+            color="primary"
+            no-caps
+            icon="download"
+            label="Export JSON"
+            @click="exportJson"
+          />
           <q-btn outline no-caps icon="upload" label="Import JSON" @click="pickImportFile" />
           <q-btn outline no-caps icon="table_view" label="Export CSV" @click="exportCsv" />
         </div>
 
-        <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="onFilePicked" />
+        <input
+          ref="fileInput"
+          type="file"
+          accept="application/json,.json"
+          hidden
+          @change="onFilePicked"
+        />
 
         <template v-if="supportsFolder">
           <q-separator class="q-my-md" />
           <div class="ng-label q-mb-xs">Automatic snapshots</div>
           <div class="row items-center q-gutter-sm">
-            <q-btn
-              outline
-              no-caps
-              icon="folder_open"
-              :label="folderLabel"
-              @click="chooseFolder"
-            />
+            <q-btn outline no-caps icon="folder_open" :label="folderLabel" @click="chooseFolder" />
             <q-btn
               v-if="values.backupDirHandle"
               flat
@@ -188,16 +198,15 @@
             />
           </div>
           <p class="ng-settings__hint ng-settings__hint--wide">
-            A snapshot is written once a day. Pointing this at a synced folder gives
-            durable off-device backup with no server involved — and it is the one copy
-            a mistake in this application cannot reach back and overwrite. Older
-            snapshots are thinned out: every one from the last fortnight, then weekly,
-            then monthly.
+            A snapshot is written once a day. Pointing this at a synced folder gives durable
+            off-device backup with no server involved — and it is the one copy a mistake in this
+            application cannot reach back and overwrite. Older snapshots are thinned out: every one
+            from the last fortnight, then weekly, then monthly.
           </p>
         </template>
         <p v-else class="ng-settings__hint ng-settings__hint--wide">
-          This browser cannot write to a folder directly, so backups are manual
-          downloads. Chrome and Edge on the desktop support automatic snapshots.
+          This browser cannot write to a folder directly, so backups are manual downloads. Chrome
+          and Edge on the desktop support automatic snapshots.
         </p>
       </section>
 
@@ -258,9 +267,9 @@
           <div>
             <div class="ng-label q-mb-xs">Pair another device</div>
             <p class="ng-settings__hint ng-settings__hint--wide q-mb-sm">
-              Open this application on the other device and scan the code, or paste the
-              token into its own Settings. There are no accounts — this token is the
-              only credential, so treat it like a password.
+              Open this application on the other device and scan the code, or paste the token into
+              its own Settings. There are no accounts — this token is the only credential, so treat
+              it like a password.
             </p>
             <q-btn
               flat
@@ -271,7 +280,12 @@
               @click="toggleQr"
             />
           </div>
-          <img v-if="showQr && qrDataUrl" :src="qrDataUrl" alt="Pairing token QR code" class="ng-settings__qr" />
+          <img
+            v-if="showQr && qrDataUrl"
+            :src="qrDataUrl"
+            alt="Pairing token QR code"
+            class="ng-settings__qr"
+          />
         </div>
 
         <q-separator class="q-my-md" />
@@ -309,7 +323,11 @@ import { createRepositories } from '../infrastructure/db/repositories.js'
 import { useSettingsStore } from '../stores/settings-store.js'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
-import { isPersisted, requestPersistentStorage, storageEstimate } from '../infrastructure/backup/persist.js'
+import {
+  isPersisted,
+  requestPersistentStorage,
+  storageEstimate,
+} from '../infrastructure/backup/persist.js'
 import {
   applyImport,
   dailyTotalsToCsv,
@@ -317,7 +335,7 @@ import {
   parseSnapshot,
   planImport,
   snapshotToJson,
-  suggestedFilename
+  suggestedFilename,
 } from '../infrastructure/backup/exportImport.js'
 import {
   backupAge,
@@ -325,7 +343,7 @@ import {
   downloadFile,
   pickBackupDirectory,
   readFileAsText,
-  supportsDirectoryBackup
+  supportsDirectoryBackup,
 } from '../infrastructure/backup/fileSystem.js'
 import { runBackup } from '../infrastructure/backup/autoBackup.js'
 import { formatDuration, formatInstantDistance } from '../domain/formatting.js'
@@ -354,38 +372,44 @@ onMounted(async () => {
   estimate.value = await storageEstimate()
 })
 
-function save (key, value) {
+function save(key, value) {
   return settingsStore.set(key, value)
 }
 
-function clampHour (value) {
+function clampHour(value) {
   return Math.min(23, Math.max(0, Math.trunc(Number(value) || 0)))
 }
 
 /* ------------------------------------------------------------- storage */
 
 const persistIcon = computed(() =>
-  persisted.value === true ? 'verified_user' : persisted.value === false ? 'shield' : 'help_outline'
+  persisted.value === true
+    ? 'verified_user'
+    : persisted.value === false
+      ? 'shield'
+      : 'help_outline',
 )
 
 const persistLabel = computed(() => {
-  if (persisted.value === true) return 'Storage is persistent — the browser has agreed not to clear it.'
-  if (persisted.value === false) return 'Storage is not persistent. The browser may clear this database.'
+  if (persisted.value === true)
+    return 'Storage is persistent — the browser has agreed not to clear it.'
+  if (persisted.value === false)
+    return 'Storage is not persistent. The browser may clear this database.'
   return 'This browser does not report whether storage is persistent.'
 })
 
-async function requestPersist () {
+async function requestPersist() {
   const granted = await requestPersistentStorage()
   persisted.value = granted
   await save('persistGranted', granted)
   $q.notify({
     message: granted ? 'Persistent storage granted.' : 'The browser declined persistent storage.',
     color: 'grey-9',
-    textColor: 'white'
+    textColor: 'white',
   })
 }
 
-function formatBytes (bytes) {
+function formatBytes(bytes) {
   if (!bytes) return '0 MB'
   const mb = bytes / (1024 * 1024)
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb.toFixed(1)} MB`
@@ -403,22 +427,24 @@ const backupStateLabel = computed(() => {
 })
 
 const folderLabel = computed(() =>
-  values.value.backupDirHandle ? `Folder: ${values.value.backupDirHandle.name}` : 'Choose a backup folder'
+  values.value.backupDirHandle
+    ? `Folder: ${values.value.backupDirHandle.name}`
+    : 'Choose a backup folder',
 )
 
-async function exportJson () {
+async function exportJson() {
   const snapshot = await exportSnapshot(db)
   downloadFile(suggestedFilename(snapshot), snapshotToJson(snapshot))
   await save('lastBackupAt', snapshot.exportedAt)
 }
 
-async function exportCsv () {
+async function exportCsv() {
   const entries = await repos.entries.listAll()
   const practices = await repos.practices.all()
   downloadFile(`ngondro-daily-totals.csv`, dailyTotalsToCsv(entries, practices), 'text/csv')
 }
 
-async function chooseFolder () {
+async function chooseFolder() {
   try {
     const handle = await pickBackupDirectory()
     await save('backupDirHandle', handle)
@@ -428,20 +454,20 @@ async function chooseFolder () {
   }
 }
 
-async function backupNow () {
+async function backupNow() {
   backingUp.value = true
   try {
     const result = await runBackup({
       db,
       settingsRepo: repos.settings,
       handle: values.value.backupDirHandle,
-      today: settingsStore.today
+      today: settingsStore.today,
     })
     await settingsStore.load()
     $q.notify({
       message: `Snapshot written${result.pruned ? `, ${result.pruned} older thinned out` : ''}.`,
       color: 'grey-9',
-      textColor: 'white'
+      textColor: 'white',
     })
   } catch (error) {
     notifyError(error)
@@ -450,7 +476,7 @@ async function backupNow () {
   }
 }
 
-function pickImportFile () {
+function pickImportFile() {
   fileInput.value?.click()
 }
 
@@ -459,7 +485,7 @@ function pickImportFile () {
  * device is ahead of are named rather than quietly dropped or quietly
  * overwritten.
  */
-async function onFilePicked (event) {
+async function onFilePicked(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file) return
@@ -469,17 +495,21 @@ async function onFilePicked (event) {
     const plan = await planImport(db, snapshot)
 
     if (!plan.added.length && !plan.updated.length && !plan.conflicts.length) {
-      $q.notify({ message: 'That backup is already applied — nothing to change.', color: 'grey-9', textColor: 'white' })
+      $q.notify({
+        message: 'That backup is already applied — nothing to change.',
+        color: 'grey-9',
+        textColor: 'white',
+      })
       return
     }
 
     const lines = [
-      `${plan.added.length} new, ${plan.updated.length} updated, ${plan.unchanged.length} unchanged.`
+      `${plan.added.length} new, ${plan.updated.length} updated, ${plan.unchanged.length} unchanged.`,
     ]
     if (plan.conflicts.length) {
       lines.push(
         `${plan.conflicts.length} ${plan.conflicts.length === 1 ? 'row is' : 'rows are'} ` +
-          'newer on this device than in the backup. Keep what is here, or take the backup’s version?'
+          'newer on this device than in the backup. Keep what is here, or take the backup’s version?',
       )
     }
 
@@ -492,12 +522,12 @@ async function onFilePicked (event) {
             model: 'merge',
             items: [
               { label: 'Keep what is newer here', value: 'merge' },
-              { label: 'Take the backup’s version throughout', value: 'replace' }
-            ]
+              { label: 'Take the backup’s version throughout', value: 'replace' },
+            ],
           }
         : undefined,
       ok: { label: 'Import', color: 'primary', unelevated: true, noCaps: true },
-      cancel: { label: 'Cancel', flat: true, noCaps: true }
+      cancel: { label: 'Cancel', flat: true, noCaps: true },
     }).onOk(async (strategy) => {
       const result = await applyImport(db, snapshot, { strategy: strategy || 'merge' })
       await settingsStore.load()
@@ -506,7 +536,7 @@ async function onFilePicked (event) {
       $q.notify({
         message: `Imported: ${result.applied.added} new, ${result.applied.updated + result.applied.overwritten} updated.`,
         color: 'grey-9',
-        textColor: 'white'
+        textColor: 'white',
       })
     })
   } catch (error) {
@@ -523,17 +553,21 @@ const syncStateLabel = computed(() => {
   return `Last synced ${formatInstantDistance(syncStore.state.lastSyncAt, settingsStore.today)}.`
 })
 
-async function toggleQr () {
+async function toggleQr() {
   showQr.value = !showQr.value
   if (showQr.value && !qrDataUrl.value) {
     qrDataUrl.value = await QRCode.toDataURL(
-      JSON.stringify({ app: 'ngondro-tracker', serverUrl: syncStore.state.serverUrl, token: syncStore.state.token }),
-      { margin: 1, width: 220, errorCorrectionLevel: 'M' }
+      JSON.stringify({
+        app: 'ngondro-tracker',
+        serverUrl: syncStore.state.serverUrl,
+        token: syncStore.state.token,
+      }),
+      { margin: 1, width: 220, errorCorrectionLevel: 'M' },
     )
   }
 }
 
-async function copyToken () {
+async function copyToken() {
   try {
     await navigator.clipboard.writeText(syncStore.state.token || '')
     $q.notify({ message: 'Token copied.', color: 'grey-9', textColor: 'white', timeout: 1800 })
@@ -542,18 +576,20 @@ async function copyToken () {
   }
 }
 
-function notifyError (error) {
+function notifyError(error) {
   $q.notify({
     message: String(error?.message || error),
     color: 'negative',
     textColor: 'white',
-    timeout: 6000
+    timeout: 6000,
   })
 }
 </script>
 
 <style lang="scss">
-.ng-settings { max-width: 1080px; }
+.ng-settings {
+  max-width: 1080px;
+}
 
 .ng-settings__hint {
   font-size: 0.76rem;
@@ -562,9 +598,13 @@ function notifyError (error) {
   margin: 6px 0 0;
 }
 
-.ng-settings__hint--wide { max-width: 72ch; }
+.ng-settings__hint--wide {
+  max-width: 72ch;
+}
 
-.ng-settings__backup-state { font-size: 0.92rem; }
+.ng-settings__backup-state {
+  font-size: 0.92rem;
+}
 
 .ng-settings__pairing {
   display: flex;

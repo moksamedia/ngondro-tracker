@@ -9,15 +9,15 @@ const routes = [
         path: 'practice/:id',
         name: 'practice-detail',
         component: () => import('pages/PracticeDetailPage.vue'),
-        props: true
+        props: true,
       },
-      { path: 'settings', name: 'settings', component: () => import('pages/SettingsPage.vue') }
-    ]
+      { path: 'settings', name: 'settings', component: () => import('pages/SettingsPage.vue') },
+    ],
   },
   {
     path: '/:catchAll(.*)*',
-    component: () => import('pages/ErrorNotFound.vue')
-  }
+    component: () => import('pages/ErrorNotFound.vue'),
+  },
 ]
 
 export default routes

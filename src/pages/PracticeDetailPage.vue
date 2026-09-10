@@ -27,9 +27,13 @@
               </q-btn>
             </div>
 
-            <p v-if="practice.description" class="ng-muted ng-detail__desc">{{ practice.description }}</p>
+            <p v-if="practice.description" class="ng-muted ng-detail__desc">
+              {{ practice.description }}
+            </p>
 
-            <div class="ng-figure ng-figure--xl q-mt-sm">{{ formatCount(aggregates.displayTotal) }}</div>
+            <div class="ng-figure ng-figure--xl q-mt-sm">
+              {{ formatCount(aggregates.displayTotal) }}
+            </div>
             <div class="ng-muted ng-detail__target">
               of {{ targetLabel }} {{ practice.unit }}
               <template v-if="practice.malaSize">
@@ -38,9 +42,7 @@
             </div>
 
             <div class="ng-detail__meta">
-              <span class="ng-faint">
-                {{ formatCount(aggregates.remaining) }} remaining
-              </span>
+              <span class="ng-faint"> {{ formatCount(aggregates.remaining) }} remaining </span>
               <span class="ng-faint">Started {{ formatMediumDate(aggregates.start) }}</span>
               <OnTrackChip :on-track="projection.onTrack" :pace="projection.pace" />
             </div>
@@ -151,7 +153,7 @@ import { formatCount, formatMediumDate, formatPercent } from '../domain/formatti
 import { formatMalas } from '../domain/counting.js'
 
 const props = defineProps({
-  id: { type: String, required: true }
+  id: { type: String, required: true },
 })
 
 const $q = useQuasar()
@@ -171,21 +173,21 @@ const activeGoal = computed(() => practiceStore.activeGoalByPractice.get(props.i
 const today = computed(() => settingsStore.today)
 
 const percentLabel = computed(() =>
-  aggregates.value?.target ? formatPercent(aggregates.value.percent, { decimals: 0 }) : '—'
+  aggregates.value?.target ? formatPercent(aggregates.value.percent, { decimals: 0 }) : '—',
 )
 
 const targetLabel = computed(() =>
-  aggregates.value?.target === null ? 'no target' : formatCount(aggregates.value?.target)
+  aggregates.value?.target === null ? 'no target' : formatCount(aggregates.value?.target),
 )
 
-async function loadGoals () {
+async function loadGoals() {
   goalHistory.value = await practiceStore.goalHistory(props.id)
 }
 
 onMounted(loadGoals)
 watch(() => props.id, loadGoals)
 
-function confirmDelete () {
+function confirmDelete() {
   $q.dialog({
     title: 'Delete this practice?',
     message:
@@ -193,7 +195,7 @@ function confirmDelete () {
       'Nothing is erased outright — the record is kept as deleted, so a backup taken ' +
       'before now can still restore it.',
     ok: { label: 'Delete', color: 'negative', unelevated: true, noCaps: true },
-    cancel: { label: 'Keep', flat: true, noCaps: true }
+    cancel: { label: 'Keep', flat: true, noCaps: true },
   }).onOk(async () => {
     await practiceStore.deletePractice(props.id)
     syncStore.requestSync('write')
@@ -221,7 +223,10 @@ function confirmDelete () {
   line-height: 1.55;
 }
 
-.ng-detail__target { font-size: 0.9rem; margin-top: 3px; }
+.ng-detail__target {
+  font-size: 0.9rem;
+  margin-top: 3px;
+}
 
 .ng-detail__meta {
   display: flex;

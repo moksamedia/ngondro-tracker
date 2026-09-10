@@ -25,11 +25,11 @@ export const EXPORT_APP = 'ngondro-tracker'
  * practice record, and restoring one device's watermark onto another would
  * make it skip everything the server already holds.
  */
-export async function exportSnapshot (db) {
+export async function exportSnapshot(db) {
   const snapshot = {
     app: EXPORT_APP,
     schemaVersion: EXPORT_SCHEMA_VERSION,
-    exportedAt: nowInstant()
+    exportedAt: nowInstant(),
   }
   for (const table of ALL_TABLES) {
     snapshot[table] = await db[table].toArray()
@@ -38,16 +38,16 @@ export async function exportSnapshot (db) {
   return snapshot
 }
 
-export function snapshotToJson (snapshot) {
+export function snapshotToJson(snapshot) {
   return JSON.stringify(snapshot, null, 2)
 }
 
-export function suggestedFilename (snapshot, extension = 'json') {
+export function suggestedFilename(snapshot, extension = 'json') {
   const stamp = (snapshot.exportedAt || nowInstant()).slice(0, 19).replace(/[:T]/g, '-')
   return `ngondro-backup-${stamp}.${extension}`
 }
 
-export function parseSnapshot (text) {
+export function parseSnapshot(text) {
   let parsed
   try {
     parsed = JSON.parse(text)
@@ -55,11 +55,13 @@ export function parseSnapshot (text) {
     throw new Error('That file is not valid JSON.')
   }
   if (!parsed || typeof parsed !== 'object') throw new Error('That file does not contain a backup.')
-  if (parsed.app !== EXPORT_APP) throw new Error('That backup was not produced by this application.')
-  if (typeof parsed.schemaVersion !== 'number') throw new Error('That backup has no schema version.')
+  if (parsed.app !== EXPORT_APP)
+    throw new Error('That backup was not produced by this application.')
+  if (typeof parsed.schemaVersion !== 'number')
+    throw new Error('That backup has no schema version.')
   if (parsed.schemaVersion > EXPORT_SCHEMA_VERSION) {
     throw new Error(
-      `That backup is from a newer version of the application (schema ${parsed.schemaVersion}).`
+      `That backup is from a newer version of the application (schema ${parsed.schemaVersion}).`,
     )
   }
   return parsed
@@ -74,7 +76,7 @@ export function parseSnapshot (text) {
  * local and imported genuinely differ is reported rather than resolved
  * silently — nothing is dropped without the practitioner seeing it.
  */
-export async function planImport (db, snapshot) {
+export async function planImport(db, snapshot) {
   const plan = { added: [], updated: [], unchanged: [], conflicts: [], settings: 0 }
 
   for (const table of REPLICATED_TABLES) {
@@ -103,7 +105,8 @@ export async function planImport (db, snapshot) {
   }
 
   plan.settings = Array.isArray(snapshot.settings) ? snapshot.settings.length : 0
-  plan.total = plan.added.length + plan.updated.length + plan.unchanged.length + plan.conflicts.length
+  plan.total =
+    plan.added.length + plan.updated.length + plan.unchanged.length + plan.conflicts.length
   return plan
 }
 
@@ -118,7 +121,11 @@ export async function planImport (db, snapshot) {
  * Written rows are marked dirty so a restored device re-pushes them rather
  * than assuming the server already has them.
  */
-export async function applyImport (db, snapshot, { strategy = 'merge', includeSettings = true } = {}) {
+export async function applyImport(
+  db,
+  snapshot,
+  { strategy = 'merge', includeSettings = true } = {},
+) {
   const plan = await planImport(db, snapshot)
   const applied = { added: 0, updated: 0, overwritten: 0, settings: 0 }
 
@@ -169,10 +176,10 @@ const CSV_COLUMNS = [
   'sessionLabel',
   'note',
   'occurredAt',
-  'createdAt'
+  'createdAt',
 ]
 
-function csvCell (value) {
+function csvCell(value) {
   if (value === null || value === undefined) return ''
   const text = String(value)
   // A leading =, +, - or @ makes a spreadsheet treat the cell as a formula.
@@ -181,7 +188,7 @@ function csvCell (value) {
 }
 
 /** Entries as CSV, for one practice or for all of them. */
-export function entriesToCsv (entries, practices) {
+export function entriesToCsv(entries, practices) {
   const byId = new Map(practices.map((practice) => [practice.id, practice]))
   const lines = [CSV_COLUMNS.join(',')]
 
@@ -204,10 +211,10 @@ export function entriesToCsv (entries, practices) {
         entry.sessionLabel,
         entry.note,
         entry.occurredAt,
-        entry.createdAt
+        entry.createdAt,
       ]
         .map(csvCell)
-        .join(',')
+        .join(','),
     )
   }
 
@@ -215,7 +222,7 @@ export function entriesToCsv (entries, practices) {
 }
 
 /** Whole days across every practice, for spreadsheet work. */
-export function dailyTotalsToCsv (entries, practices) {
+export function dailyTotalsToCsv(entries, practices) {
   const names = practices.map((practice) => practice.name)
   const byDate = new Map()
   const byId = new Map(practices.map((practice) => [practice.id, practice]))
@@ -233,7 +240,9 @@ export function dailyTotalsToCsv (entries, practices) {
   for (const date of [...byDate.keys()].sort()) {
     const day = byDate.get(date)
     const values = names.map((name) => day.get(name) || 0)
-    lines.push([date, ...values, values.reduce((sum, value) => sum + value, 0)].map(csvCell).join(','))
+    lines.push(
+      [date, ...values, values.reduce((sum, value) => sum + value, 0)].map(csvCell).join(','),
+    )
   }
   return lines.join('\n')
 }

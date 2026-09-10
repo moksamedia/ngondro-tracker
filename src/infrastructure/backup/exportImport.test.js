@@ -18,7 +18,7 @@ import {
   exportSnapshot,
   parseSnapshot,
   planImport,
-  snapshotToJson
+  snapshotToJson,
 } from './exportImport.js'
 
 let db
@@ -34,17 +34,22 @@ afterEach(async () => {
   await db.delete()
 })
 
-async function seed () {
+async function seed() {
   const practice = await repos.practices.create({
     name: 'Prostrations & Refuge',
     unit: 'prostrations',
     targetCount: 111111,
     malaSize: 108,
     status: 'active',
-    startedOn: '2025-01-01'
+    startedOn: '2025-01-01',
   })
   await repos.entries.create({ practiceId: practice.id, practiceDate: '2025-01-05', count: 108 })
-  await repos.entries.create({ practiceId: practice.id, practiceDate: '2025-01-06', count: 216, note: 'morning' })
+  await repos.entries.create({
+    practiceId: practice.id,
+    practiceDate: '2025-01-06',
+    count: 216,
+    note: 'morning',
+  })
   await repos.goals.create({ practiceId: practice.id, targetDate: '2026-01-01' })
   return practice
 }
@@ -94,7 +99,9 @@ describe('parseSnapshot', () => {
 
   /** A backup from a future version is refused rather than half-applied. */
   it('refuses a newer schema version', () => {
-    expect(() => parseSnapshot('{"app":"ngondro-tracker","schemaVersion":99}')).toThrow(/newer version/)
+    expect(() => parseSnapshot('{"app":"ngondro-tracker","schemaVersion":99}')).toThrow(
+      /newer version/,
+    )
   })
 
   /** A well-formed backup round-trips. */
@@ -157,7 +164,7 @@ describe('import', () => {
     snapshot.practices[0] = {
       ...snapshot.practices[0],
       name: 'Renamed in the backup',
-      updatedAt: '2099-01-01T00:00:00.000Z'
+      updatedAt: '2099-01-01T00:00:00.000Z',
     }
 
     const result = await applyImport(db, snapshot)
@@ -176,7 +183,11 @@ describe('import', () => {
 
     const plan = await planImport(db, snapshot)
     expect(plan.conflicts).toHaveLength(1)
-    expect(plan.conflicts[0]).toMatchObject({ table: 'practices', id: practice.id, resolution: 'keep-local' })
+    expect(plan.conflicts[0]).toMatchObject({
+      table: 'practices',
+      id: practice.id,
+      resolution: 'keep-local',
+    })
 
     // The default keeps local...
     await applyImport(db, snapshot)
@@ -248,7 +259,7 @@ describe('CSV', () => {
       practiceId: practice.id,
       practiceDate: '2025-01-07',
       count: 100,
-      note: '=SUM(A1:A9)'
+      note: '=SUM(A1:A9)',
     })
     const csv = entriesToCsv(await repos.entries.listAll(), [practice])
     expect(csv).toContain("'=SUM(A1:A9)")
@@ -261,7 +272,7 @@ describe('CSV', () => {
       practiceId: practice.id,
       practiceDate: '2025-01-08',
       count: 100,
-      note: 'said "one, two"'
+      note: 'said "one, two"',
     })
     const csv = entriesToCsv(await repos.entries.listAll(), [practice])
     expect(csv).toContain('"said ""one, two"""')

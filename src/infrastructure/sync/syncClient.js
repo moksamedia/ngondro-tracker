@@ -18,19 +18,19 @@ import { newId, nowInstant } from '../db/record.js'
 export class SyncDisabledError extends Error {}
 export class SyncAuthError extends Error {}
 
-export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
+export function createSyncClient({ db, syncStateRepo, fetchImpl }) {
   const request = fetchImpl || (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null)
 
-  async function config () {
+  async function config() {
     const state = await syncStateRepo.all()
     return {
       ...state,
-      baseUrl: (state.serverUrl || '').replace(/\/+$/, '')
+      baseUrl: (state.serverUrl || '').replace(/\/+$/, ''),
     }
   }
 
   /** Generated once per device and never replicated. */
-  async function ensureDeviceId () {
+  async function ensureDeviceId() {
     const existing = await syncStateRepo.get('deviceId')
     if (existing) return existing
     const deviceId = newId()
@@ -38,15 +38,15 @@ export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
     return deviceId
   }
 
-  async function call (path, { method = 'GET', body, token } = {}) {
+  async function call(path, { method = 'GET', body, token } = {}) {
     if (!request) throw new Error('no fetch implementation available')
     const response = await request(`${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
-        ...(body ? { 'Content-Type': 'application/json' } : {})
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined
+      body: body ? JSON.stringify(body) : undefined,
     })
     if (response.status === 401 || response.status === 403) {
       throw new SyncAuthError('the pairing token was rejected')
@@ -57,7 +57,7 @@ export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
     return response.json()
   }
 
-  async function collectDirty () {
+  async function collectDirty() {
     const payload = {}
     for (const table of REPLICATED_TABLES) {
       payload[table] = await db[table].where('dirty').equals(1).toArray()
@@ -65,7 +65,7 @@ export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
     return payload
   }
 
-  function countRows (payload) {
+  function countRows(payload) {
     return REPLICATED_TABLES.reduce((total, table) => total + (payload[table]?.length || 0), 0)
   }
 
@@ -78,7 +78,7 @@ export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
    * again. A row that is neither applied nor conflicted (a partial failure)
    * stays dirty and goes out next time.
    */
-  async function push (settings) {
+  async function push(settings) {
     const payload = await collectDirty()
     const pending = countRows(payload)
     if (pending === 0) return { pushed: 0, applied: 0, conflicts: 0 }
@@ -86,7 +86,7 @@ export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
     const result = await call(`${settings.baseUrl}/api/changes`, {
       method: 'POST',
       token: settings.token,
-      body: { deviceId: settings.deviceId, ...payload }
+      body: { deviceId: settings.deviceId, ...payload },
     })
 
     const appliedIds = new Set(result.applied || [])
@@ -121,10 +121,10 @@ export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
    * rows, which is harmless because the merge is idempotent — whereas
    * advancing first would step over changes that were never written.
    */
-  async function pull (settings) {
+  async function pull(settings) {
     const since = Number(settings.lastSyncedSeq) || 0
     const result = await call(`${settings.baseUrl}/api/changes?since=${since}`, {
-      token: settings.token
+      token: settings.token,
     })
 
     let merged = 0
@@ -136,9 +136,7 @@ export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
         if (!rows.length) continue
 
         const localRows = await db[table].bulkGet(rows.map((row) => row.id))
-        const localById = new Map(
-          localRows.filter(Boolean).map((row) => [row.id, row])
-        )
+        const localById = new Map(localRows.filter(Boolean).map((row) => [row.id, row]))
 
         const { writes, skipped: skippedRows } = mergeBatch(localById, rows)
         if (writes.length) await db[table].bulkPut(writes)
@@ -158,7 +156,7 @@ export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
    * failed sync is an ordinary condition — the network is off, or the server
    * is down, and the application carries on regardless.
    */
-  async function cycle () {
+  async function cycle() {
     const settings = await config()
     // An empty `serverUrl` is the ordinary case, not a missing one: the Worker
     // serves the application and the API from the same origin, so relative
@@ -175,20 +173,24 @@ export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
       // push, so a cycle that overlaps another does not pull from a stale one.
       const pullResult = await pull({
         ...settings,
-        lastSyncedSeq: await syncStateRepo.get('lastSyncedSeq')
+        lastSyncedSeq: await syncStateRepo.get('lastSyncedSeq'),
       })
       const at = nowInstant()
       await syncStateRepo.setMany({ lastSyncAt: at, lastSyncError: null })
       return { ok: true, at, push: pushResult, pull: pullResult }
     } catch (error) {
       const reason = error instanceof SyncAuthError ? 'auth' : 'network'
-      await syncStateRepo.set('lastSyncError', { reason, message: String(error.message || error), at: nowInstant() })
+      await syncStateRepo.set('lastSyncError', {
+        reason,
+        message: String(error.message || error),
+        at: nowInstant(),
+      })
       return { ok: false, reason, message: String(error.message || error) }
     }
   }
 
   /** Rows written locally but not yet accepted by the server. */
-  async function pendingCount () {
+  async function pendingCount() {
     return countRows(await collectDirty())
   }
 
@@ -197,7 +199,7 @@ export function createSyncClient ({ db, syncStateRepo, fetchImpl }) {
    * cleared so the restored rows re-push as fresh writes rather than being
    * treated as already synced and skipped.
    */
-  async function resetSyncMarkers () {
+  async function resetSyncMarkers() {
     await db.transaction('rw', db.practices, db.entries, db.goals, db.syncState, async () => {
       for (const table of REPLICATED_TABLES) {
         await db[table].toCollection().modify({ serverSeq: null, dirty: 1 })

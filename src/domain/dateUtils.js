@@ -15,7 +15,7 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 const MS_PER_DAY = 86400000
 
 /** True for a well-formed, real `YYYY-MM-DD` string (rejects 2025-02-30). */
-export function isISODate (value) {
+export function isISODate(value) {
   if (typeof value !== 'string') return false
   const match = ISO_DATE.exec(value)
   if (!match) return false
@@ -28,31 +28,31 @@ export function isISODate (value) {
   )
 }
 
-function assertISODate (value, label = 'date') {
+function assertISODate(value, label = 'date') {
   if (!isISODate(value)) {
     throw new TypeError(`${label} must be a YYYY-MM-DD string, received ${JSON.stringify(value)}`)
   }
 }
 
 /** `YYYY-MM-DD` -> whole days since 1970-01-01. The canonical internal form. */
-export function toDayNumber (dateStr) {
+export function toDayNumber(dateStr) {
   assertISODate(dateStr)
   const [y, m, d] = dateStr.split('-').map(Number)
   return Math.round(Date.UTC(y, m - 1, d) / MS_PER_DAY)
 }
 
 /** Days since 1970-01-01 -> `YYYY-MM-DD`. */
-export function fromDayNumber (dayNumber) {
+export function fromDayNumber(dayNumber) {
   const date = new Date(dayNumber * MS_PER_DAY)
   return [
     String(date.getUTCFullYear()).padStart(4, '0'),
     String(date.getUTCMonth() + 1).padStart(2, '0'),
-    String(date.getUTCDate()).padStart(2, '0')
+    String(date.getUTCDate()).padStart(2, '0'),
   ].join('-')
 }
 
 /** Shift a civil date by whole days. Negative shifts backwards. */
-export function addDays (dateStr, days) {
+export function addDays(dateStr, days) {
   return fromDayNumber(toDayNumber(dateStr) + Math.trunc(days))
 }
 
@@ -62,26 +62,26 @@ export function addDays (dateStr, days) {
  * negative. Callers that want an inclusive span add 1 themselves, which keeps
  * the "+ 1" visible at the call site where the intent lives.
  */
-export function daysBetween (from, to) {
+export function daysBetween(from, to) {
   return toDayNumber(to) - toDayNumber(from)
 }
 
 /** The earlier of two civil dates. Nullish operands lose. */
-export function minDate (a, b) {
+export function minDate(a, b) {
   if (!a) return b || null
   if (!b) return a
   return toDayNumber(a) <= toDayNumber(b) ? a : b
 }
 
 /** The later of two civil dates. Nullish operands lose. */
-export function maxDate (a, b) {
+export function maxDate(a, b) {
   if (!a) return b || null
   if (!b) return a
   return toDayNumber(a) >= toDayNumber(b) ? a : b
 }
 
 /** Inclusive list of every civil date from `from` to `to`. Empty if reversed. */
-export function eachDay (from, to) {
+export function eachDay(from, to) {
   const start = toDayNumber(from)
   const end = toDayNumber(to)
   const days = []
@@ -90,7 +90,7 @@ export function eachDay (from, to) {
 }
 
 /** 0 = Sunday .. 6 = Saturday, for a civil date. */
-export function dayOfWeek (dateStr) {
+export function dayOfWeek(dateStr) {
   return ((toDayNumber(dateStr) % 7) + 11) % 7
 }
 
@@ -98,24 +98,24 @@ export function dayOfWeek (dateStr) {
  * The civil date of the week containing `dateStr`, given a week start.
  * `weekStart` is 0 (Sunday) or 1 (Monday).
  */
-export function startOfWeek (dateStr, weekStart = 1) {
+export function startOfWeek(dateStr, weekStart = 1) {
   const offset = (dayOfWeek(dateStr) - weekStart + 7) % 7
   return addDays(dateStr, -offset)
 }
 
 /** First day of the month containing `dateStr`. */
-export function startOfMonth (dateStr) {
+export function startOfMonth(dateStr) {
   return `${dateStr.slice(0, 7)}-01`
 }
 
 /** An ISO 8601 UTC instant, to millisecond precision, for stamping records. */
-export function toISOInstant (value = new Date()) {
+export function toISOInstant(value = new Date()) {
   const date = value instanceof Date ? value : new Date(value)
   return date.toISOString()
 }
 
 /** Ordering helper for ISO 8601 instants. Null sorts before everything. */
-export function compareInstants (a, b) {
+export function compareInstants(a, b) {
   const left = a ? Date.parse(a) : -Infinity
   const right = b ? Date.parse(b) : -Infinity
   if (Number.isNaN(left) || Number.isNaN(right)) {

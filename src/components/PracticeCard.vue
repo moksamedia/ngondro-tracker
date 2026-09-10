@@ -15,7 +15,9 @@
             <span class="ng-title ng-practice-card__name">{{ practice.name }}</span>
           </div>
 
-          <div class="ng-figure ng-figure--lg q-mt-xs">{{ formatCount(aggregates.displayTotal) }}</div>
+          <div class="ng-figure ng-figure--lg q-mt-xs">
+            {{ formatCount(aggregates.displayTotal) }}
+          </div>
           <div class="ng-muted ng-practice-card__target">
             of {{ targetLabel }} {{ practice.unit }}
             <template v-if="malaSize">
@@ -54,7 +56,7 @@ import { formatCount, formatPercent } from '../domain/formatting.js'
 import { formatMalas } from '../domain/counting.js'
 
 const props = defineProps({
-  projection: { type: Object, required: true }
+  projection: { type: Object, required: true },
 })
 
 const router = useRouter()
@@ -64,11 +66,11 @@ const aggregates = computed(() => props.projection.aggregates)
 const malaSize = computed(() => practice.value.malaSize)
 
 const percentLabel = computed(() =>
-  aggregates.value.target ? formatPercent(aggregates.value.percent, { decimals: 0 }) : '—'
+  aggregates.value.target ? formatPercent(aggregates.value.percent, { decimals: 0 }) : '—',
 )
 
 const targetLabel = computed(() =>
-  aggregates.value.target === null ? 'no target' : formatCount(aggregates.value.target)
+  aggregates.value.target === null ? 'no target' : formatCount(aggregates.value.target),
 )
 
 const remainingLabel = computed(() => {
@@ -77,7 +79,7 @@ const remainingLabel = computed(() => {
   return `${formatCount(aggregates.value.remaining)} remaining`
 })
 
-function open () {
+function open() {
   router.push({ name: 'practice-detail', params: { id: practice.value.id } })
 }
 </script>
@@ -90,10 +92,15 @@ function open () {
   display: flex;
   flex-direction: column;
 
-  &:hover { border-color: var(--ng-ink-faint); }
+  &:hover {
+    border-color: var(--ng-ink-faint);
+  }
 }
 
-.ng-practice-card__body { padding: 18px 18px 14px; flex: 1; }
+.ng-practice-card__body {
+  padding: 18px 18px 14px;
+  flex: 1;
+}
 
 .ng-practice-card__name {
   font-size: 1rem;
@@ -114,7 +121,11 @@ function open () {
   font-size: 0.82rem;
 }
 
-.ng-practice-card__rule { background: var(--ng-rule); }
+.ng-practice-card__rule {
+  background: var(--ng-rule);
+}
 
-.ng-practice-card__foot { padding: 12px 18px 16px; }
+.ng-practice-card__foot {
+  padding: 12px 18px 16px;
+}
 </style>

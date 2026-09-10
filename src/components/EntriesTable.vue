@@ -76,8 +76,8 @@
       {{ anomalies.length === 1 ? 'counter reading is' : 'counter readings are' }}
       lower than the one before, so
       {{ anomalies.length === 1 ? 'its delta is' : 'their deltas are' }}
-      negative. That usually means the counter was reset or a digit was mistyped —
-      edit the reading, or leave it if the reduction was intended.
+      negative. That usually means the counter was reset or a digit was mistyped — edit the reading,
+      or leave it if the reduction was intended.
     </p>
 
     <EntryDialog
@@ -102,7 +102,7 @@ import { downloadFile } from '../infrastructure/backup/fileSystem.js'
 
 const props = defineProps({
   practice: { type: Object, required: true },
-  entries: { type: Array, required: true }
+  entries: { type: Array, required: true },
 })
 
 defineEmits(['changed'])
@@ -124,7 +124,13 @@ const anomalies = computed(() => meterAnomalies(props.entries))
 
 const columns = computed(() => [
   { name: 'practiceDate', label: 'Day', field: 'practiceDate', align: 'left', sortable: true },
-  { name: 'count', label: props.practice.unit || 'Count', field: 'count', align: 'right', sortable: true },
+  {
+    name: 'count',
+    label: props.practice.unit || 'Count',
+    field: 'count',
+    align: 'right',
+    sortable: true,
+  },
   { name: 'malas', label: 'Malas', field: 'count', align: 'right' },
   { name: 'mode', label: 'Entered as', field: 'inputMode', align: 'left' },
   {
@@ -133,25 +139,31 @@ const columns = computed(() => [
     field: 'durationMinutes',
     align: 'right',
     format: (value) => (value ? String(value) : '—'),
-    sortable: true
+    sortable: true,
   },
-  { name: 'sessionLabel', label: 'Session', field: 'sessionLabel', align: 'left', format: (v) => v || '' },
+  {
+    name: 'sessionLabel',
+    label: 'Session',
+    field: 'sessionLabel',
+    align: 'left',
+    format: (v) => v || '',
+  },
   { name: 'note', label: 'Note', field: 'note', align: 'left' },
-  { name: 'actions', label: '', field: 'id', align: 'right' }
+  { name: 'actions', label: '', field: 'id', align: 'right' },
 ])
 
-function modeLabel (entry) {
+function modeLabel(entry) {
   if (entry.inputMode === 'malas') return `${entry.inputValue} malas`
   if (entry.inputMode === 'meter') return `counter ${formatCount(entry.meterReading)}`
   return entry.kind === 'correction' ? 'correction' : 'count'
 }
 
-function openAdd () {
+function openAdd() {
   editing.value = null
   dialogOpen.value = true
 }
 
-function openEdit (entry) {
+function openEdit(entry) {
   editing.value = entry
   dialogOpen.value = true
 }
@@ -160,21 +172,24 @@ function openEdit (entry) {
  * Deleting is a tombstone, not a removal — but the practitioner does not need
  * to know that, only that it can be undone.
  */
-function confirmDelete (entry) {
+function confirmDelete(entry) {
   $q.dialog({
     title: 'Delete this entry?',
     message: `${formatMediumDate(entry.practiceDate)} · ${formatCount(entry.count)} ${props.practice.unit}`,
     ok: { label: 'Delete', color: 'negative', unelevated: true, noCaps: true },
-    cancel: { label: 'Keep', flat: true, noCaps: true }
+    cancel: { label: 'Keep', flat: true, noCaps: true },
   }).onOk(async () => {
     await practiceStore.deleteEntry(entry.id)
     syncStore.requestSync('write')
   })
 }
 
-function exportCsv () {
+function exportCsv() {
   const csv = entriesToCsv(props.entries, [props.practice])
-  const slug = props.practice.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  const slug = props.practice.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
   downloadFile(`ngondro-${slug}.csv`, csv, 'text/csv')
 }
 </script>
@@ -183,11 +198,20 @@ function exportCsv () {
 .ng-entries {
   background: transparent;
 
-  .q-table__bottom { border-top: 1px solid var(--ng-rule); }
-  thead tr th { position: sticky; top: 0; z-index: 1; background: var(--ng-paper-raised); }
+  .q-table__bottom {
+    border-top: 1px solid var(--ng-rule);
+  }
+  thead tr th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ng-paper-raised);
+  }
 }
 
-.ng-entries__mode { font-size: 0.76rem; }
+.ng-entries__mode {
+  font-size: 0.76rem;
+}
 
 .ng-entries__anomaly {
   margin: 10px 0 0;

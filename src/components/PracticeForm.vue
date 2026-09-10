@@ -67,7 +67,15 @@
             <q-input v-model="form.startedOn" outlined dense type="date" label="Started on" />
           </div>
           <div class="col-12 col-sm-6">
-            <q-select v-model="form.status" :options="statuses" outlined dense emit-value map-options label="Status" />
+            <q-select
+              v-model="form.status"
+              :options="statuses"
+              outlined
+              dense
+              emit-value
+              map-options
+              label="Status"
+            />
           </div>
         </div>
 
@@ -98,9 +106,9 @@
         </div>
 
         <p v-if="form.openingBalance > 0" class="ng-quickadd__baseline ng-muted">
-          The opening balance counts toward progress and toward what remains, but is
-          left out of every rate — otherwise your first day would look like an
-          implausible burst and the estimate would come out wildly optimistic.
+          The opening balance counts toward progress and toward what remains, but is left out of
+          every rate — otherwise your first day would look like an implausible burst and the
+          estimate would come out wildly optimistic.
         </p>
       </q-card-section>
 
@@ -129,7 +137,7 @@ import { COMMON_UNITS, nextColor, PRACTICE_COLORS } from '../domain/presets.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  practice: { type: Object, default: null }
+  practice: { type: Object, default: null },
 })
 
 const emit = defineEmits(['update:modelValue', 'saved'])
@@ -147,12 +155,12 @@ const statuses = [
   { label: 'Active', value: 'active' },
   { label: 'Paused', value: 'paused' },
   { label: 'Completed', value: 'completed' },
-  { label: 'Archived', value: 'archived' }
+  { label: 'Archived', value: 'archived' },
 ]
 
 const open = computed({
   get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value)
+  set: (value) => emit('update:modelValue', value),
 })
 
 const blank = () => ({
@@ -164,7 +172,7 @@ const blank = () => ({
   openingBalance: 0,
   startedOn: null,
   status: 'active',
-  color: nextColor(practiceStore.practices.map((practice) => practice.color))
+  color: nextColor(practiceStore.practices.map((practice) => practice.color)),
 })
 
 const form = ref(blank())
@@ -175,17 +183,17 @@ watch(
     if (!props.modelValue) return
     form.value = props.practice ? { ...props.practice } : blank()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
-function filterUnits (value, update) {
+function filterUnits(value, update) {
   update(() => {
     const needle = value.toLowerCase()
     units.value = COMMON_UNITS.filter((unit) => unit.includes(needle))
   })
 }
 
-async function save () {
+async function save() {
   saving.value = true
   try {
     const payload = {
@@ -197,7 +205,7 @@ async function save () {
       openingBalance: Math.trunc(Number(form.value.openingBalance) || 0),
       startedOn: form.value.startedOn || null,
       status: form.value.status,
-      color: form.value.color
+      color: form.value.color,
     }
 
     if (props.practice) {
@@ -221,7 +229,11 @@ async function save () {
   max-width: 94vw;
 }
 
-.ng-practice-form__colors { display: flex; gap: 7px; flex-wrap: wrap; }
+.ng-practice-form__colors {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
 
 .ng-practice-form__color {
   width: 26px;
@@ -239,6 +251,9 @@ async function save () {
 }
 
 @media (max-width: 599px) {
-  .ng-practice-form { min-width: 0; width: 94vw; }
+  .ng-practice-form {
+    min-width: 0;
+    width: 94vw;
+  }
 }
 </style>

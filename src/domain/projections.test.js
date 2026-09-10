@@ -21,7 +21,7 @@ import {
   ewma,
   onTrackStatus,
   projectPractice,
-  requiredPace
+  requiredPace,
 } from './projections.js'
 
 const practice = (overrides = {}) => ({
@@ -33,7 +33,7 @@ const practice = (overrides = {}) => ({
   malaSize: 108,
   openingBalance: 0,
   startedOn: '2025-01-01',
-  ...overrides
+  ...overrides,
 })
 
 const entry = (practiceDate, count, overrides = {}) => ({
@@ -45,7 +45,7 @@ const entry = (practiceDate, count, overrides = {}) => ({
   inputMode: 'count',
   createdAt: `${practiceDate}T08:00:00.000Z`,
   deletedAt: null,
-  ...overrides
+  ...overrides,
 })
 
 /** One entry of `count` on every day of an inclusive span. */
@@ -63,7 +63,7 @@ describe('computeAggregates', () => {
     const aggregates = computeAggregates({
       practice: practice(),
       entries: [],
-      today: '2025-02-14'
+      today: '2025-02-14',
     })
     expect(aggregates.elapsedDays).toBe(45)
   })
@@ -73,7 +73,7 @@ describe('computeAggregates', () => {
     const aggregates = computeAggregates({
       practice: practice(),
       entries: everyNthDay('2025-01-01', '2025-01-30', 2, 108),
-      today: '2025-01-30'
+      today: '2025-01-30',
     })
     expect(aggregates.elapsedDays).toBe(30)
     expect(aggregates.activeDays).toBe(15)
@@ -84,8 +84,12 @@ describe('computeAggregates', () => {
   it('does not count a net-zero day as active', () => {
     const aggregates = computeAggregates({
       practice: practice(),
-      entries: [entry('2025-01-01', 108), entry('2025-01-01', -108, { id: 'fix' }), entry('2025-01-02', 50)],
-      today: '2025-01-02'
+      entries: [
+        entry('2025-01-01', 108),
+        entry('2025-01-01', -108, { id: 'fix' }),
+        entry('2025-01-02', 50),
+      ],
+      today: '2025-01-02',
     })
     expect(aggregates.activeDays).toBe(1)
   })
@@ -95,7 +99,7 @@ describe('computeAggregates', () => {
     const aggregates = computeAggregates({
       practice: practice({ startedOn: null }),
       entries: [entry('2025-01-10', 108)],
-      today: '2025-01-20'
+      today: '2025-01-20',
     })
     expect(aggregates.start).toBe('2025-01-10')
     expect(aggregates.elapsedDays).toBe(11)
@@ -110,7 +114,7 @@ describe('computeAggregates', () => {
     const aggregates = computeAggregates({
       practice: practice({ startedOn: '2025-06-01' }),
       entries: [entry('2025-05-01', 108)],
-      today: '2025-06-10'
+      today: '2025-06-10',
     })
     expect(aggregates.start).toBe('2025-05-01')
     expect(aggregates.startAdjusted).toBe(true)
@@ -122,7 +126,7 @@ describe('computeAggregates', () => {
       practice: practice({ targetCount: 111111 }),
       entries: [],
       activeGoal: { targetCount: 100000, targetDate: '2026-01-01' },
-      today: '2025-01-01'
+      today: '2025-01-01',
     })
     expect(aggregates.target).toBe(100000)
   })
@@ -132,7 +136,7 @@ describe('openingBalance', () => {
   const withOpening = {
     practice: practice({ openingBalance: 40000 }),
     entries: everyDay('2025-01-01', '2025-02-14', 108),
-    today: '2025-02-14'
+    today: '2025-02-14',
   }
 
   /**
@@ -165,7 +169,7 @@ describe('openingBalance', () => {
     const withRates = computeRates(computeAggregates(withOpening), { today: '2025-02-14' })
     const withoutRates = computeRates(
       computeAggregates({ ...withOpening, practice: practice({ openingBalance: 0 }) }),
-      { today: '2025-02-14' }
+      { today: '2025-02-14' },
     )
     expect(withRates).toEqual(withoutRates)
   })
@@ -181,7 +185,7 @@ describe('corrections', () => {
     const aggregates = computeAggregates({
       practice: practice({ openingBalance: 0 }),
       entries: [entry('2025-01-01', 100), entry('2025-01-02', -500, { kind: 'correction' })],
-      today: '2025-01-02'
+      today: '2025-01-02',
     })
     expect(aggregates.total).toBe(-400)
     expect(aggregates.displayTotal).toBe(0)
@@ -193,7 +197,7 @@ describe('corrections', () => {
     const aggregates = computeAggregates({
       practice: practice({ openingBalance: 0, targetCount: 1000 }),
       entries: [entry('2025-01-01', 100), entry('2025-01-02', -500, { kind: 'correction' })],
-      today: '2025-01-02'
+      today: '2025-01-02',
     })
     expect(aggregates.remaining).toBe(1400)
   })
@@ -203,7 +207,7 @@ describe('rates', () => {
   const aggregates = computeAggregates({
     practice: practice(),
     entries: everyNthDay('2025-01-01', '2025-02-14', 3, 300),
-    today: '2025-02-14'
+    today: '2025-02-14',
   })
 
   /** Overall is the honest long-run pace with every gap included. */
@@ -238,7 +242,7 @@ describe('rates', () => {
   it('weights recent days more heavily', () => {
     const slowThenFast = [
       ...eachDay('2025-01-01', '2025-01-30').map((date) => ({ date, count: 50 })),
-      ...eachDay('2025-01-31', '2025-02-14').map((date) => ({ date, count: 200 }))
+      ...eachDay('2025-01-31', '2025-02-14').map((date) => ({ date, count: 200 })),
     ]
     const value = ewma(slowThenFast, 21)
     const flatMean = slowThenFast.reduce((sum, point) => sum + point.count, 0) / slowThenFast.length
@@ -255,12 +259,16 @@ describe('rates', () => {
 describe('estimateCompletion', () => {
   /** The plain case: remaining over rate, rounded up, from today. */
   it('projects a date from a rate', () => {
-    expect(estimateCompletion({ remaining: 1000, rate: 100, today: '2025-01-01' })).toBe('2025-01-11')
+    expect(estimateCompletion({ remaining: 1000, rate: 100, today: '2025-01-01' })).toBe(
+      '2025-01-11',
+    )
   })
 
   /** Partial days round up — you do not finish early by a fraction. */
   it('rounds up to a whole day', () => {
-    expect(estimateCompletion({ remaining: 1001, rate: 100, today: '2025-01-01' })).toBe('2025-01-12')
+    expect(estimateCompletion({ remaining: 1001, rate: 100, today: '2025-01-01' })).toBe(
+      '2025-01-12',
+    )
   })
 
   /** Nothing remaining is complete, whatever the rate. */
@@ -281,7 +289,7 @@ describe('completionEstimates', () => {
     const aggregates = computeAggregates({
       practice: practice({ targetCount: 10000 }),
       entries: everyDay('2025-01-01', '2025-02-14', 100),
-      today: '2025-02-14'
+      today: '2025-02-14',
     })
     return { aggregates, rates: computeRates(aggregates, { today: '2025-02-14' }) }
   }
@@ -295,11 +303,15 @@ describe('completionEstimates', () => {
     const aggregates = computeAggregates({
       practice: practice(),
       entries: everyDay('2025-01-01', '2025-01-10', 500),
-      today: '2025-01-10'
+      today: '2025-01-10',
     })
-    const result = completionEstimates(aggregates, computeRates(aggregates, { today: '2025-01-10' }), {
-      today: '2025-01-10'
-    })
+    const result = completionEstimates(
+      aggregates,
+      computeRates(aggregates, { today: '2025-01-10' }),
+      {
+        today: '2025-01-10',
+      },
+    )
     expect(result.confident).toBe(false)
     expect(result.reason).toBe('not-enough-history')
     expect(result.headline).toBe(null)
@@ -312,13 +324,17 @@ describe('completionEstimates', () => {
     const aggregates = computeAggregates({
       practice: practice(),
       entries: [entry('2025-01-01', 500), entry('2025-01-15', 500), entry('2025-01-20', 500)],
-      today: '2025-01-30'
+      today: '2025-01-30',
     })
     expect(aggregates.elapsedDays).toBe(30)
     expect(aggregates.activeDays).toBe(3)
-    const result = completionEstimates(aggregates, computeRates(aggregates, { today: '2025-01-30' }), {
-      today: '2025-01-30'
-    })
+    const result = completionEstimates(
+      aggregates,
+      computeRates(aggregates, { today: '2025-01-30' }),
+      {
+        today: '2025-01-30',
+      },
+    )
     expect(result.confident).toBe(false)
     expect(result.reason).toBe('not-enough-history')
   })
@@ -329,7 +345,13 @@ describe('completionEstimates', () => {
     const result = completionEstimates(aggregates, rates, { today: '2025-02-14' })
     expect(result.confident).toBe(true)
     expect(result.headline.key).toBe('ewma')
-    expect(result.headline.date).toBe(estimateCompletion({ remaining: aggregates.remaining, rate: rates.ewma, today: '2025-02-14' }))
+    expect(result.headline.date).toBe(
+      estimateCompletion({
+        remaining: aggregates.remaining,
+        rate: rates.ewma,
+        today: '2025-02-14',
+      }),
+    )
   })
 
   /** A range, never a single date — bounded by the recent and overall rates. */
@@ -353,11 +375,15 @@ describe('completionEstimates', () => {
     const aggregates = computeAggregates({
       practice: practice({ targetCount: 1000 }),
       entries: [entry('2025-01-01', 1500)],
-      today: '2025-02-14'
+      today: '2025-02-14',
     })
-    const result = completionEstimates(aggregates, computeRates(aggregates, { today: '2025-02-14' }), {
-      today: '2025-02-14'
-    })
+    const result = completionEstimates(
+      aggregates,
+      computeRates(aggregates, { today: '2025-02-14' }),
+      {
+        today: '2025-02-14',
+      },
+    )
     expect(result.complete).toBe(true)
   })
 })
@@ -365,7 +391,12 @@ describe('completionEstimates', () => {
 describe('requiredPace', () => {
   /** Per day, week and month from what is left and how long is left. */
   it('derives per-day, per-week and per-month from the remaining count', () => {
-    const pace = requiredPace({ remaining: 3650, today: '2025-01-01', targetDate: '2025-01-11', consistency: 1 })
+    const pace = requiredPace({
+      remaining: 3650,
+      today: '2025-01-01',
+      targetDate: '2025-01-11',
+      consistency: 1,
+    })
     expect(pace.daysLeft).toBe(10)
     expect(pace.perDay).toBeCloseTo(365)
     expect(pace.perWeek).toBeCloseTo(2555)
@@ -378,14 +409,24 @@ describe('requiredPace', () => {
    * 400/day the naive arithmetic suggests.
    */
   it('divides the daily requirement by consistency to get the active-day figure', () => {
-    const pace = requiredPace({ remaining: 4000, today: '2025-01-01', targetDate: '2025-01-11', consistency: 4 / 7 })
+    const pace = requiredPace({
+      remaining: 4000,
+      today: '2025-01-01',
+      targetDate: '2025-01-11',
+      consistency: 4 / 7,
+    })
     expect(pace.perDay).toBeCloseTo(400)
     expect(pace.perActiveDay).toBeCloseTo(700)
   })
 
   /** With no practice history there is no active-day figure to give. */
   it('returns null for the active-day figure at zero consistency', () => {
-    const pace = requiredPace({ remaining: 4000, today: '2025-01-01', targetDate: '2025-01-11', consistency: 0 })
+    const pace = requiredPace({
+      remaining: 4000,
+      today: '2025-01-01',
+      targetDate: '2025-01-11',
+      consistency: 0,
+    })
     expect(pace.perActiveDay).toBe(null)
   })
 
@@ -396,7 +437,7 @@ describe('requiredPace', () => {
       today: '2025-01-01',
       targetDate: '2025-01-11',
       consistency: 1,
-      malaSize: 108
+      malaSize: 108,
     })
     expect(pace.malas.perDay).toBeCloseTo(3)
   })
@@ -406,7 +447,12 @@ describe('requiredPace', () => {
    * or infinite daily requirement.
    */
   it('reports overdue for a target date in the past', () => {
-    const pace = requiredPace({ remaining: 5000, today: '2025-06-01', targetDate: '2025-05-01', consistency: 1 })
+    const pace = requiredPace({
+      remaining: 5000,
+      today: '2025-06-01',
+      targetDate: '2025-05-01',
+      consistency: 1,
+    })
     expect(pace.overdue).toBe(true)
     expect(pace.daysPast).toBe(31)
     expect(pace.perDay).toBe(null)
@@ -415,7 +461,9 @@ describe('requiredPace', () => {
 
   /** Today as the target date is overdue too — there are no days left. */
   it('treats today as overdue when counts remain', () => {
-    expect(requiredPace({ remaining: 500, today: '2025-06-01', targetDate: '2025-06-01' }).overdue).toBe(true)
+    expect(
+      requiredPace({ remaining: 500, today: '2025-06-01', targetDate: '2025-06-01' }).overdue,
+    ).toBe(true)
   })
 
   /** A completed practice needs no pace at all. */
@@ -431,13 +479,13 @@ describe('onTrackStatus', () => {
     const aggregates = computeAggregates({
       practice: practice({ targetCount: 36500, startedOn: '2025-01-01' }),
       entries: everyDay('2025-01-01', today, loggedPerDay),
-      today
+      today,
     })
     return onTrackStatus({
       practice: practice({ startedOn: '2025-01-01' }),
       activeGoal: { targetDate: '2025-12-31', createdAt: '2025-01-01T00:00:00.000Z' },
       aggregates,
-      today
+      today,
     })
   }
 
@@ -467,17 +515,22 @@ describe('onTrackStatus', () => {
    */
   it('expresses the gap in days of required pace', () => {
     const status = statusFor(40, '2025-03-01')
-    expect(status.deltaDays).toBeCloseTo(status.deltaCount / requiredPace({
-      remaining: 36500 - 40 * 60,
-      today: '2025-03-01',
-      targetDate: '2025-12-31'
-    }).perDay)
+    expect(status.deltaDays).toBeCloseTo(
+      status.deltaCount /
+        requiredPace({
+          remaining: 36500 - 40 * 60,
+          today: '2025-03-01',
+          targetDate: '2025-12-31',
+        }).perDay,
+    )
   })
 
   /** With no goal date there is no plan to be on or off. */
   it('returns null without a target date', () => {
     const aggregates = computeAggregates({ practice: practice(), entries: [], today: '2025-03-01' })
-    expect(onTrackStatus({ practice: practice(), activeGoal: null, aggregates, today: '2025-03-01' })).toBe(null)
+    expect(
+      onTrackStatus({ practice: practice(), activeGoal: null, aggregates, today: '2025-03-01' }),
+    ).toBe(null)
   })
 })
 
@@ -489,7 +542,7 @@ describe('computeStreaks', () => {
     const streaks = computeStreaks({
       byDate: byDate(eachDay('2025-01-01', '2025-01-10')),
       start: '2025-01-01',
-      today: '2025-01-10'
+      today: '2025-01-10',
     })
     expect(streaks.current).toBe(10)
     expect(streaks.longest).toBe(10)
@@ -498,9 +551,12 @@ describe('computeStreaks', () => {
   /** A gap breaks the run, and the longest is remembered. */
   it('breaks the current streak on a missed day', () => {
     const streaks = computeStreaks({
-      byDate: byDate([...eachDay('2025-01-01', '2025-01-05'), ...eachDay('2025-01-08', '2025-01-09')]),
+      byDate: byDate([
+        ...eachDay('2025-01-01', '2025-01-05'),
+        ...eachDay('2025-01-08', '2025-01-09'),
+      ]),
       start: '2025-01-01',
-      today: '2025-01-09'
+      today: '2025-01-09',
     })
     expect(streaks.longest).toBe(5)
     expect(streaks.current).toBe(2)
@@ -513,12 +569,16 @@ describe('computeStreaks', () => {
    */
   it('tolerates a missed day within the rest-day allowance', () => {
     const dates = [...eachDay('2025-01-01', '2025-01-05'), ...eachDay('2025-01-07', '2025-01-10')]
-    const strict = computeStreaks({ byDate: byDate(dates), start: '2025-01-01', today: '2025-01-10' })
+    const strict = computeStreaks({
+      byDate: byDate(dates),
+      start: '2025-01-01',
+      today: '2025-01-10',
+    })
     const lenient = computeStreaks({
       byDate: byDate(dates),
       start: '2025-01-01',
       today: '2025-01-10',
-      restDayAllowance: 1
+      restDayAllowance: 1,
     })
     expect(strict.longest).toBe(5)
     expect(lenient.longest).toBe(9)
@@ -529,7 +589,7 @@ describe('computeStreaks', () => {
     const streaks = computeStreaks({
       byDate: byDate(eachDay('2025-01-01', '2025-01-09')),
       start: '2025-01-01',
-      today: '2025-01-10'
+      today: '2025-01-10',
     })
     expect(streaks.current).toBe(9)
   })
@@ -539,7 +599,7 @@ describe('computeStreaks', () => {
     const streaks = computeStreaks({
       byDate: byDate(eachDay('2025-01-01', '2025-01-08')),
       start: '2025-01-01',
-      today: '2025-01-10'
+      today: '2025-01-10',
     })
     expect(streaks.current).toBe(0)
     expect(streaks.longest).toBe(8)
@@ -552,7 +612,7 @@ describe('computeStatistics', () => {
     const entries = [
       entry('2025-01-01', 108, { durationMinutes: 30 }),
       entry('2025-01-02', 540, { durationMinutes: 90 }),
-      entry('2025-01-03', 216)
+      entry('2025-01-03', 216),
     ]
     const aggregates = computeAggregates({ practice: practice(), entries, today: '2025-01-03' })
     const statistics = computeStatistics({ entries, aggregates })
@@ -570,9 +630,13 @@ describe('projectPractice', () => {
     const result = projectPractice({
       practice: practice({ openingBalance: 40000, targetCount: 111111 }),
       entries: everyDay('2025-01-01', '2025-02-14', 108),
-      activeGoal: { targetDate: '2026-06-01', targetCount: 111111, createdAt: '2025-01-01T00:00:00.000Z' },
+      activeGoal: {
+        targetDate: '2026-06-01',
+        targetCount: 111111,
+        createdAt: '2025-01-01T00:00:00.000Z',
+      },
       today: '2025-02-14',
-      settings: { recentWindowDays: 30, ewmaHalfLifeDays: 21, restDayAllowance: 0 }
+      settings: { recentWindowDays: 30, ewmaHalfLifeDays: 21, restDayAllowance: 0 },
     })
     expect(result.aggregates.total).toBe(44860)
     expect(result.rates.overall).toBeCloseTo(108)
@@ -587,7 +651,7 @@ describe('projectPractice', () => {
     const result = projectPractice({
       practice: practice({ startedOn: null }),
       entries: [],
-      today: '2025-02-14'
+      today: '2025-02-14',
     })
     expect(result.aggregates.loggedTotal).toBe(0)
     expect(result.aggregates.elapsedDays).toBe(1)
@@ -601,7 +665,7 @@ describe('projectPractice', () => {
     const result = projectPractice({
       practice: practice(),
       entries: [entry('2025-01-01', 108), entry('2025-01-05', 108)],
-      today: '2025-01-10'
+      today: '2025-01-10',
     })
     expect(result.aggregates.series).toHaveLength(10)
     expect(result.aggregates.series[0]).toEqual({ date: '2025-01-01', count: 108 })

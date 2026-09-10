@@ -24,7 +24,7 @@ let devices = []
 let counter = 0
 
 /** A device: its own database, repositories and sync client. */
-async function createDevice (name) {
+async function createDevice(name) {
   const db = createDatabase(`ngondro-${name}-${Date.now()}-${counter++}`)
   const repos = createRepositories(db)
   const client = createSyncClient({ db, syncStateRepo: repos.syncState, fetchImpl: serverFetch })
@@ -52,11 +52,11 @@ const practiceInput = (overrides = {}) => ({
   targetCount: 111111,
   status: 'active',
   startedOn: '2025-01-01',
-  ...overrides
+  ...overrides,
 })
 
 /** Everything a device holds, ignoring bookkeeping that is local by design. */
-async function snapshot (device) {
+async function snapshot(device) {
   const shape = {}
   for (const table of ['practices', 'entries', 'goals']) {
     const rows = await device.db[table].toArray()
@@ -103,7 +103,7 @@ describe('a single device', () => {
     await source.repos.entries.create({
       practiceId: (await source.repos.practices.all())[0].id,
       practiceDate: '2025-01-05',
-      count: 108
+      count: 108,
     })
     await source.client.cycle()
 
@@ -149,14 +149,20 @@ describe('a single device', () => {
   it('does not advance the watermark when the merge fails', async () => {
     const source = await createDevice('a')
     const practice = await source.repos.practices.create(practiceInput())
-    await source.repos.entries.create({ practiceId: practice.id, practiceDate: '2025-01-05', count: 108 })
+    await source.repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-01-05',
+      count: 108,
+    })
     await source.client.cycle()
 
     const target = await createDevice('b')
     const failure = new Error('interrupted mid-merge')
     const spy = vi.spyOn(target.db.entries, 'bulkPut').mockRejectedValueOnce(failure)
 
-    await expect(target.client.pull({ baseUrl: '', token: TOKEN, lastSyncedSeq: 0 })).rejects.toThrow()
+    await expect(
+      target.client.pull({ baseUrl: '', token: TOKEN, lastSyncedSeq: 0 }),
+    ).rejects.toThrow()
 
     expect(await target.repos.syncState.get('lastSyncedSeq')).toBe(0)
     expect(await target.db.entries.count()).toBe(0)
@@ -217,7 +223,7 @@ describe('conflicts', () => {
       syncStateRepo: device.repos.syncState,
       fetchImpl: async () => {
         throw new Error('network unreachable')
-      }
+      },
     })
 
     const result = await offline.cycle()
@@ -260,11 +266,23 @@ describe('two devices', () => {
     const first = await createDevice('a')
     const second = await createDevice('b')
 
-    const practiceA = await first.repos.practices.create(practiceInput({ name: 'Vajrasattva', sortOrder: 0 }))
-    await first.repos.entries.create({ practiceId: practiceA.id, practiceDate: '2025-01-05', count: 108 })
+    const practiceA = await first.repos.practices.create(
+      practiceInput({ name: 'Vajrasattva', sortOrder: 0 }),
+    )
+    await first.repos.entries.create({
+      practiceId: practiceA.id,
+      practiceDate: '2025-01-05',
+      count: 108,
+    })
 
-    const practiceB = await second.repos.practices.create(practiceInput({ name: 'Mandala', sortOrder: 1 }))
-    await second.repos.entries.create({ practiceId: practiceB.id, practiceDate: '2025-01-06', count: 216 })
+    const practiceB = await second.repos.practices.create(
+      practiceInput({ name: 'Mandala', sortOrder: 1 }),
+    )
+    await second.repos.entries.create({
+      practiceId: practiceB.id,
+      practiceDate: '2025-01-06',
+      count: 216,
+    })
 
     await first.client.cycle()
     await second.client.cycle()
@@ -287,8 +305,16 @@ describe('two devices', () => {
     const second = await createDevice('b')
 
     const practice = await first.repos.practices.create(practiceInput())
-    await first.repos.entries.create({ practiceId: practice.id, practiceDate: '2025-01-05', count: 108 })
-    await first.repos.entries.create({ practiceId: practice.id, practiceDate: '2025-01-06', count: 216 })
+    await first.repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-01-05',
+      count: 108,
+    })
+    await first.repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-01-06',
+      count: 216,
+    })
     await first.repos.goals.create({ practiceId: practice.id, targetDate: '2026-01-01' })
 
     await first.client.cycle()
@@ -315,7 +341,7 @@ describe('two devices', () => {
     const entry = await first.repos.entries.create({
       practiceId: practice.id,
       practiceDate: '2025-01-05',
-      count: 108
+      count: 108,
     })
     await first.client.cycle()
     await second.client.cycle()
@@ -344,7 +370,7 @@ describe('two devices', () => {
       inputMode: 'meter',
       inputValue: meterReading,
       meterReading,
-      count: 0
+      count: 0,
     })
 
     await first.repos.entries.create(meter('2025-01-01', 14300))

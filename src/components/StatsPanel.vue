@@ -5,10 +5,12 @@
          so the streak sits below, stated plainly and never warned about. -->
     <div class="ng-stats__lead">
       <div class="ng-label">Consistency</div>
-      <div class="ng-figure ng-figure--xl">{{ formatPercent(aggregates.consistency, { decimals: 0 }) }}</div>
+      <div class="ng-figure ng-figure--xl">
+        {{ formatPercent(aggregates.consistency, { decimals: 0 }) }}
+      </div>
       <div class="ng-muted ng-stats__lead-note">
-        {{ formatCount(aggregates.activeDays) }} days of practice
-        across {{ formatCount(aggregates.elapsedDays) }} days since
+        {{ formatCount(aggregates.activeDays) }} days of practice across
+        {{ formatCount(aggregates.elapsedDays) }} days since
         {{ formatMediumDate(aggregates.start) }}
       </div>
     </div>
@@ -24,13 +26,12 @@
     <details class="ng-stats__rates">
       <summary class="ng-faint">How the four rates differ</summary>
       <p>
-        <strong>Recent pace</strong> is a weighted average that leans on the last few
-        weeks — it tracks a change of pace without lurching after one long session,
-        and it is what the completion estimate uses.
-        <strong>Last {{ rates.recentWindowDays }} days</strong> is a plain average over a
-        fixed window. <strong>Since you started</strong> includes every gap, which makes
-        it the most conservative of the four. <strong>Per active day</strong> ignores the
-        gaps entirely and describes only the days you sat down.
+        <strong>Recent pace</strong> is a weighted average that leans on the last few weeks — it
+        tracks a change of pace without lurching after one long session, and it is what the
+        completion estimate uses. <strong>Last {{ rates.recentWindowDays }} days</strong> is a plain
+        average over a fixed window. <strong>Since you started</strong> includes every gap, which
+        makes it the most conservative of the four. <strong>Per active day</strong> ignores the gaps
+        entirely and describes only the days you sat down.
       </p>
     </details>
   </div>
@@ -42,7 +43,7 @@ import { formatCount, formatMediumDate, formatPercent, formatRate } from '../dom
 import { formatMalas } from '../domain/counting.js'
 
 const props = defineProps({
-  projection: { type: Object, required: true }
+  projection: { type: Object, required: true },
 })
 
 const aggregates = computed(() => props.projection.aggregates)
@@ -59,43 +60,45 @@ const stats = computed(() => {
     {
       label: 'Recent pace',
       value: `${formatRate(rates.value.ewma, { decimals: 0 })}/day`,
-      note: perDay(rates.value.ewma)
+      note: perDay(rates.value.ewma),
     },
     {
       label: `Last ${rates.value.recentWindowDays} days`,
-      value: `${formatRate(rates.value.recent, { decimals: 0 })}/day`
+      value: `${formatRate(rates.value.recent, { decimals: 0 })}/day`,
     },
     {
       label: 'Since you started',
-      value: `${formatRate(rates.value.overall, { decimals: 0 })}/day`
+      value: `${formatRate(rates.value.overall, { decimals: 0 })}/day`,
     },
     {
       label: 'Per active day',
       value: `${formatRate(rates.value.active, { decimals: 0 })}`,
-      note: 'on days you practise'
+      note: 'on days you practise',
     },
     {
       label: 'Best day',
       value: statistics.value.bestDay ? formatCount(statistics.value.bestDay.count) : '—',
-      note: statistics.value.bestDay ? formatMediumDate(statistics.value.bestDay.date) : null
+      note: statistics.value.bestDay ? formatMediumDate(statistics.value.bestDay.date) : null,
     },
     {
       label: 'Average session',
       value: formatRate(statistics.value.averageSession, { decimals: 0 }),
-      note: malaSize.value ? formatMalas(statistics.value.averageSession, malaSize.value, { long: true }) : null
+      note: malaSize.value
+        ? formatMalas(statistics.value.averageSession, malaSize.value, { long: true })
+        : null,
     },
     {
       label: 'Current streak',
       value: `${formatCount(streaks.value.current)} ${streaks.value.current === 1 ? 'day' : 'days'}`,
-      note: `longest ${formatCount(streaks.value.longest)}`
+      note: `longest ${formatCount(streaks.value.longest)}`,
     },
     {
       label: 'Entries',
       value: formatCount(statistics.value.entryCount),
       note: statistics.value.correctionCount
         ? `${statistics.value.correctionCount} correction${statistics.value.correctionCount === 1 ? '' : 's'}`
-        : null
-    }
+        : null,
+    },
   ]
 
   // Time only appears where it was actually recorded — an empty "0 minutes"
@@ -104,7 +107,7 @@ const stats = computed(() => {
     list.push({
       label: 'Time logged',
       value: formatHours(statistics.value.totalMinutes),
-      note: `${Math.round(statistics.value.averageMinutes)} min average, across ${statistics.value.sessionsWithDuration} sessions`
+      note: `${Math.round(statistics.value.averageMinutes)} min average, across ${statistics.value.sessionsWithDuration} sessions`,
     })
   }
 
@@ -112,14 +115,14 @@ const stats = computed(() => {
     list.push({
       label: 'Opening balance',
       value: formatCount(aggregates.value.openingBalance),
-      note: 'counted toward progress, excluded from every rate'
+      note: 'counted toward progress, excluded from every rate',
     })
   }
 
   return list
 })
 
-function formatHours (minutes) {
+function formatHours(minutes) {
   if (minutes < 90) return `${Math.round(minutes)} min`
   const hours = minutes / 60
   return `${hours < 10 ? hours.toFixed(1) : Math.round(hours)} hrs`
@@ -127,7 +130,9 @@ function formatHours (minutes) {
 </script>
 
 <style lang="scss">
-.ng-stats__lead { margin-bottom: 18px; }
+.ng-stats__lead {
+  margin-bottom: 18px;
+}
 
 .ng-stats__lead-note {
   font-size: 0.85rem;
@@ -145,14 +150,28 @@ function formatHours (minutes) {
   border-top: 1px solid var(--ng-rule);
 }
 
-.ng-stats__item dd { margin: 3px 0 0; }
-.ng-stats__note { font-size: 0.73rem; line-height: 1.35; margin-top: 2px; }
+.ng-stats__item dd {
+  margin: 3px 0 0;
+}
+.ng-stats__note {
+  font-size: 0.73rem;
+  line-height: 1.35;
+  margin-top: 2px;
+}
 
 .ng-stats__rates {
   margin-top: 18px;
   font-size: 0.8rem;
 
-  summary { cursor: pointer; font-size: 0.78rem; }
-  p { margin: 8px 0 0; line-height: 1.6; max-width: 68ch; color: var(--ng-ink-soft); }
+  summary {
+    cursor: pointer;
+    font-size: 0.78rem;
+  }
+  p {
+    margin: 8px 0 0;
+    line-height: 1.6;
+    max-width: 68ch;
+    color: var(--ng-ink-soft);
+  }
 }
 </style>

@@ -16,7 +16,7 @@ import { formatMediumDate } from '../../domain/formatting.js'
 const props = defineProps({
   projection: { type: Object, required: true },
   today: { type: String, required: true },
-  height: { type: Number, default: 300 }
+  height: { type: Number, default: 300 },
 })
 
 const $q = useQuasar()
@@ -37,7 +37,7 @@ const required = computed(() => {
   if (!onTrack || !aggregates.target) return []
   return [
     [onTrack.planStart, 0],
-    [onTrack.targetDate, aggregates.target]
+    [onTrack.targetDate, aggregates.target],
   ]
 })
 
@@ -61,25 +61,25 @@ const option = computed(() => {
                 `<div style="display:flex;gap:10px;justify-content:space-between">
                    <span>${item.marker} ${item.seriesName}</span>
                    <span style="font-variant-numeric:tabular-nums">${formatCount(item.value[1])}</span>
-                 </div>`
+                 </div>`,
             )
             .join('')
         )
-      }
+      },
     },
     legend: {
       bottom: 0,
       icon: 'roundRect',
       itemWidth: 10,
       itemHeight: 10,
-      textStyle: { color: theme.value.soft, fontSize: 11 }
+      textStyle: { color: theme.value.soft, fontSize: 11 },
     },
     xAxis: {
       type: 'time',
       axisLine: { lineStyle: { color: theme.value.axis } },
       axisTick: { show: false },
       axisLabel: { color: theme.value.faint, fontSize: 11, hideOverlap: true },
-      splitLine: { show: false }
+      splitLine: { show: false },
     },
     yAxis: {
       type: 'value',
@@ -88,7 +88,7 @@ const option = computed(() => {
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: theme.value.faint, fontSize: 11, formatter: compactCount },
-      splitLine: { lineStyle: { color: theme.value.grid } }
+      splitLine: { lineStyle: { color: theme.value.grid } },
     },
     series: [
       {
@@ -109,11 +109,11 @@ const option = computed(() => {
                 formatter: `Target ${formatCount(target)}`,
                 color: theme.value.faint,
                 fontSize: 11,
-                position: 'insideEndTop'
+                position: 'insideEndTop',
               },
-              data: [{ yAxis: target }]
+              data: [{ yAxis: target }],
             }
-          : undefined
+          : undefined,
       },
       ...(required.value.length
         ? [
@@ -124,11 +124,11 @@ const option = computed(() => {
               lineStyle: { width: 1, type: 'dashed', color: theme.value.soft },
               itemStyle: { color: theme.value.soft },
               data: required.value,
-              z: 2
-            }
+              z: 2,
+            },
           ]
-        : [])
-    ]
+        : []),
+    ],
   }
 })
 </script>

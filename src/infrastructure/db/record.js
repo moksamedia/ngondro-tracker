@@ -16,7 +16,7 @@
 import { toISOInstant } from '../../domain/dateUtils.js'
 
 /** Client-generated, never a server sequence. */
-export function newId () {
+export function newId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }
@@ -28,12 +28,12 @@ export function newId () {
   })
 }
 
-export function nowInstant () {
+export function nowInstant() {
   return toISOInstant(new Date())
 }
 
 /** The sync fields every replicated row carries, on creation. */
-export function stampNew (record, now = nowInstant()) {
+export function stampNew(record, now = nowInstant()) {
   return {
     ...record,
     id: record.id || newId(),
@@ -41,37 +41,37 @@ export function stampNew (record, now = nowInstant()) {
     updatedAt: now,
     deletedAt: null,
     serverSeq: null,
-    dirty: 1
+    dirty: 1,
   }
 }
 
 /** A local write: bump `updatedAt`, mark dirty, leave `serverSeq` alone. */
-export function stampUpdate (record, changes = {}, now = nowInstant()) {
+export function stampUpdate(record, changes = {}, now = nowInstant()) {
   return {
     ...record,
     ...changes,
     id: record.id,
     createdAt: record.createdAt,
     updatedAt: now,
-    dirty: 1
+    dirty: 1,
   }
 }
 
 /** The only delete: a tombstone is an ordinary row with `deletedAt` set. */
-export function stampTombstone (record, now = nowInstant()) {
+export function stampTombstone(record, now = nowInstant()) {
   return { ...record, deletedAt: now, updatedAt: now, dirty: 1 }
 }
 
 /** Applied to rows the server has accepted. */
-export function stampSynced (record, serverSeq) {
+export function stampSynced(record, serverSeq) {
   return { ...record, serverSeq, dirty: 0 }
 }
 
-export function isLive (record) {
+export function isLive(record) {
   return Boolean(record) && !record.deletedAt
 }
 
 /** The single tombstone filter. Repositories call this; nothing else does. */
-export function live (records) {
+export function live(records) {
   return records.filter(isLive)
 }

@@ -9,7 +9,7 @@
 import { exportSnapshot, snapshotToJson, suggestedFilename } from './exportImport.js'
 import { pruneSnapshots, verifyPermission, writeSnapshotToDirectory } from './fileSystem.js'
 
-export async function runAutoBackupIfDue ({ db, settingsRepo, today }) {
+export async function runAutoBackupIfDue({ db, settingsRepo, today }) {
   const settings = await settingsRepo.all()
   const handle = settings.backupDirHandle
   if (!handle) return { ran: false, reason: 'no-folder' }
@@ -26,7 +26,7 @@ export async function runAutoBackupIfDue ({ db, settingsRepo, today }) {
   return runBackup({ db, settingsRepo, handle, today })
 }
 
-export async function runBackup ({ db, settingsRepo, handle, today }) {
+export async function runBackup({ db, settingsRepo, handle, today }) {
   const snapshot = await exportSnapshot(db)
   const filename = suggestedFilename(snapshot)
   await writeSnapshotToDirectory(handle, filename, snapshotToJson(snapshot))

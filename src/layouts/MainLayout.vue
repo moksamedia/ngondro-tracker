@@ -105,14 +105,14 @@ const today = computed(() => settingsStore.today)
 const links = [
   { name: 'overview', label: 'Overview', icon: 'dashboard' },
   { name: 'practices', label: 'Practices', icon: 'format_list_bulleted' },
-  { name: 'settings', label: 'Settings & data', icon: 'tune' }
+  { name: 'settings', label: 'Settings & data', icon: 'tune' },
 ]
 
-function isActive (link) {
+function isActive(link) {
   return route.name === link.name
 }
 
-function percentFor (practice) {
+function percentFor(practice) {
   const projection = practiceStore.projectionFor(practice.id)
   if (!projection || projection.aggregates.target === null) return '—'
   return `${Math.floor(projection.aggregates.percent * 1000) / 10}%`
@@ -127,7 +127,7 @@ const darkIcon = computed(() => {
 })
 const darkLabel = computed(() => `Theme: ${settingsStore.values.theme || 'auto'}`)
 
-function cycleTheme () {
+function cycleTheme() {
   const current = settingsStore.values.theme || 'auto'
   const next = themeOrder[(themeOrder.indexOf(current) + 1) % themeOrder.length]
   settingsStore.set('theme', next)

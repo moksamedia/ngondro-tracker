@@ -34,7 +34,7 @@ const props = defineProps({
   color: { type: String, default: '#A3543D' },
   weekStart: { type: Number, default: 1 },
   height: { type: Number, default: 260 },
-  averageWindow: { type: Number, default: 7 }
+  averageWindow: { type: Number, default: 7 },
 })
 
 const $q = useQuasar()
@@ -44,16 +44,17 @@ const grain = ref('day')
 const grainOptions = [
   { label: 'Daily', value: 'day' },
   { label: 'Weekly', value: 'week' },
-  { label: 'Monthly', value: 'month' }
+  { label: 'Monthly', value: 'month' },
 ]
 
 /** Roll the dense daily series up to the selected grain. */
 const bucketed = computed(() => {
   if (grain.value === 'day') return props.series.map((point) => [point.date, point.count])
 
-  const key = grain.value === 'week'
-    ? (date) => startOfWeek(date, props.weekStart)
-    : (date) => startOfMonth(date)
+  const key =
+    grain.value === 'week'
+      ? (date) => startOfWeek(date, props.weekStart)
+      : (date) => startOfMonth(date)
 
   const totals = new Map()
   for (const point of props.series) {
@@ -99,18 +100,18 @@ const option = computed(() => ({
               `<div style="display:flex;gap:10px;justify-content:space-between">
                  <span>${item.marker} ${item.seriesName}</span>
                  <span style="font-variant-numeric:tabular-nums">${formatCount(item.value[1])}</span>
-               </div>`
+               </div>`,
           )
           .join('')
       )
-    }
+    },
   },
   xAxis: {
     type: 'time',
     axisLine: { lineStyle: { color: theme.value.axis } },
     axisTick: { show: false },
     axisLabel: { color: theme.value.faint, fontSize: 11, hideOverlap: true },
-    splitLine: { show: false }
+    splitLine: { show: false },
   },
   yAxis: {
     type: 'value',
@@ -118,7 +119,7 @@ const option = computed(() => ({
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: { color: theme.value.faint, fontSize: 11, formatter: compactCount },
-    splitLine: { lineStyle: { color: theme.value.grid } }
+    splitLine: { lineStyle: { color: theme.value.grid } },
   },
   series: [
     {
@@ -126,7 +127,7 @@ const option = computed(() => ({
       type: 'bar',
       barMaxWidth: 22,
       itemStyle: { color: props.color, opacity: 0.82, borderRadius: [2, 2, 0, 0] },
-      data: bucketed.value
+      data: bucketed.value,
     },
     {
       name: 'Average',
@@ -136,9 +137,9 @@ const option = computed(() => ({
       lineStyle: { width: 1.5, color: theme.value.soft },
       itemStyle: { color: theme.value.soft },
       data: rollingAverage.value,
-      z: 4
-    }
-  ]
+      z: 4,
+    },
+  ],
 }))
 </script>
 

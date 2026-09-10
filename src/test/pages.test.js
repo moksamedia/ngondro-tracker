@@ -128,7 +128,11 @@ describe('PracticeDetailPage', () => {
    * the arithmetic.
    */
   it('shows an opening balance in the total and labels it as excluded from rates', async () => {
-    const practice = await seedPractice(harness.repos, { days: 40, count: 108, openingBalance: 40000 })
+    const practice = await seedPractice(harness.repos, {
+      days: 40,
+      count: 108,
+      openingBalance: 40000,
+    })
     await harness.practiceStore.loadAll()
 
     const wrapper = mountPage(PracticeDetailPage, harness, { id: practice.id })
@@ -151,7 +155,7 @@ describe('PracticeDetailPage', () => {
       practiceId: practice.id,
       practiceDate: '2025-05-03',
       count: -5000,
-      kind: 'correction'
+      kind: 'correction',
     })
     await harness.practiceStore.loadAll()
 

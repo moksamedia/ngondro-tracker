@@ -7,7 +7,7 @@
  * than a Settings afterthought.
  */
 
-export async function requestPersistentStorage () {
+export async function requestPersistentStorage() {
   if (typeof navigator === 'undefined' || !navigator.storage?.persist) return null
   try {
     if (await navigator.storage.persisted()) return true
@@ -17,7 +17,7 @@ export async function requestPersistentStorage () {
   }
 }
 
-export async function storageEstimate () {
+export async function storageEstimate() {
   if (typeof navigator === 'undefined' || !navigator.storage?.estimate) return null
   try {
     const { usage, quota } = await navigator.storage.estimate()
@@ -27,7 +27,7 @@ export async function storageEstimate () {
   }
 }
 
-export async function isPersisted () {
+export async function isPersisted() {
   if (typeof navigator === 'undefined' || !navigator.storage?.persisted) return null
   try {
     return await navigator.storage.persisted()

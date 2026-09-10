@@ -6,7 +6,7 @@ import prettierSkipFormatting from '@vue/eslint-config-prettier/skip-formatting'
 
 export default [
   {
-    ignores: ['dist/**', '.quasar/**', 'node_modules/**', '.wrangler/**', 'coverage/**']
+    ignores: ['dist/**', '.quasar/**', 'node_modules/**', '.wrangler/**', 'coverage/**'],
   },
 
   ...pluginQuasar.configs.recommended(),
@@ -27,8 +27,8 @@ export default [
         __QUASAR_SSR__: 'readonly',
         __QUASAR_SSR_SERVER__: 'readonly',
         __QUASAR_SSR_CLIENT__: 'readonly',
-        __QUASAR_SSR_PWA__: 'readonly'
-      }
+        __QUASAR_SSR_PWA__: 'readonly',
+      },
     },
     rules: {
       'prefer-promise-reject-errors': 'off',
@@ -37,15 +37,15 @@ export default [
       // keys, and the omitted names are not dead code.
       'no-unused-vars': [
         'error',
-        { argsIgnorePattern: '^_', caughtErrors: 'none', ignoreRestSiblings: true }
-      ]
-    }
+        { argsIgnorePattern: '^_', caughtErrors: 'none', ignoreRestSiblings: true },
+      ],
+    },
   },
 
   {
     files: ['src-pwa/custom-service-worker.js'],
-    languageOptions: { globals: { ...globals.serviceworker } }
+    languageOptions: { globals: { ...globals.serviceworker } },
   },
 
-  prettierSkipFormatting
+  prettierSkipFormatting,
 ]

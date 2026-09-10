@@ -35,7 +35,9 @@
       text-anchor="middle"
       dominant-baseline="central"
       :style="{ fontSize: `${size * 0.22}px` }"
-    >{{ label }}</text>
+    >
+      {{ label }}
+    </text>
   </svg>
 </template>
 
@@ -51,7 +53,7 @@ const props = defineProps({
   size: { type: Number, default: 88 },
   thickness: { type: Number, default: 5 },
   showLabel: { type: Boolean, default: true },
-  label: { type: String, default: '' }
+  label: { type: String, default: '' },
 })
 
 const $q = useQuasar()

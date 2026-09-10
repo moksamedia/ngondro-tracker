@@ -27,10 +27,10 @@ let counter = 0
 export const ChartStub = {
   name: 'ChartStub',
   props: ['option', 'series', 'projection', 'totals', 'today', 'color', 'height'],
-  template: '<div class="chart-stub" />'
+  template: '<div class="chart-stub" />',
 }
 
-export async function createHarness ({ now = new Date('2025-06-11T09:00:00Z') } = {}) {
+export async function createHarness({ now = new Date('2025-06-11T09:00:00Z') } = {}) {
   const db = createDatabase(`ngondro-page-${Date.now()}-${counter++}`)
   const repos = createRepositories(db)
 
@@ -61,10 +61,11 @@ export async function createHarness ({ now = new Date('2025-06-11T09:00:00Z') } 
  * injection the layout provides — so a page mounted bare renders nothing at
  * all rather than failing. Wrapping it is what makes these tests see anything.
  */
-export function mountPage (component, harness, props = {}) {
+export function mountPage(component, harness, props = {}) {
   const wrapper = {
     name: 'LayoutHarness',
-    render: () => h(QLayout, { view: 'hHh LpR fFf' }, () => [h(QPageContainer, () => [h(component, props)])])
+    render: () =>
+      h(QLayout, { view: 'hHh LpR fFf' }, () => [h(QPageContainer, () => [h(component, props)])]),
   }
 
   return mount(wrapper, {
@@ -75,13 +76,16 @@ export function mountPage (component, harness, props = {}) {
         CalendarHeatmap: ChartStub,
         BurnUpChart: ChartStub,
         DailyBarsChart: ChartStub,
-        VChart: ChartStub
-      }
-    }
+        VChart: ChartStub,
+      },
+    },
   })
 }
 
-export async function seedPractice (repos, { name = 'Prostrations & Refuge', days = 40, count = 108, ...overrides } = {}) {
+export async function seedPractice(
+  repos,
+  { name = 'Prostrations & Refuge', days = 40, count = 108, ...overrides } = {},
+) {
   const practice = await repos.practices.create({
     name,
     unit: 'prostrations',
@@ -90,7 +94,7 @@ export async function seedPractice (repos, { name = 'Prostrations & Refuge', day
     status: 'active',
     startedOn: '2025-05-01',
     color: '#A3543D',
-    ...overrides
+    ...overrides,
   })
 
   for (let index = 0; index < days; index += 1) {

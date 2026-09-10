@@ -90,9 +90,9 @@
     </div>
 
     <p v-if="inputMode === 'meter' && meterIsBaseline" class="ng-quickadd__baseline ng-muted">
-      This is the first counter reading for {{ selectedPractice?.name }}, so it sets the
-      baseline and records nothing on its own. Later readings count the difference.
-      Counts done before you started tracking belong in the practice's opening balance.
+      This is the first counter reading for {{ selectedPractice?.name }}, so it sets the baseline
+      and records nothing on its own. Later readings count the difference. Counts done before you
+      started tracking belong in the practice's opening balance.
     </p>
 
     <q-slide-transition>
@@ -114,7 +114,15 @@
         </div>
 
         <q-input v-model="sessionLabel" outlined dense label="Session (optional)" class="q-mt-sm" />
-        <q-input v-model="note" outlined dense type="textarea" autogrow label="Note" class="q-mt-sm" />
+        <q-input
+          v-model="note"
+          outlined
+          dense
+          type="textarea"
+          autogrow
+          label="Note"
+          class="q-mt-sm"
+        />
 
         <q-toggle
           v-model="isCorrection"
@@ -138,7 +146,7 @@ import { formatCount } from '../domain/formatting.js'
 
 const props = defineProps({
   /** Fixes the component to one practice, on the detail page. */
-  practiceId: { type: String, default: null }
+  practiceId: { type: String, default: null },
 })
 
 const $q = useQuasar()
@@ -162,19 +170,21 @@ const isCorrection = ref(false)
 const modeOptions = [
   { label: 'Count', value: 'count' },
   { label: 'Malas', value: 'malas' },
-  { label: 'Counter', value: 'meter' }
+  { label: 'Counter', value: 'meter' },
 ]
 
 const practiceOptions = computed(() =>
   practiceStore.activePractices.map((practice) => ({
     value: practice.id,
     label: practice.name,
-    color: practice.color
-  }))
+    color: practice.color,
+  })),
 )
 
 const selectedPractice = computed(() => practiceStore.practiceById.get(practiceId.value) || null)
-const malaSize = computed(() => selectedPractice.value?.malaSize || settingsStore.values.defaultMalaSize)
+const malaSize = computed(
+  () => selectedPractice.value?.malaSize || settingsStore.values.defaultMalaSize,
+)
 
 const shortcuts = computed(() => quickAddOptions(malaSize.value))
 
@@ -212,7 +222,7 @@ watch(
   () => props.practiceId,
   (value) => {
     if (value) practiceId.value = value
-  }
+  },
 )
 
 watch(
@@ -220,7 +230,7 @@ watch(
   (value, previous) => {
     // Follow the day boundary, unless the practitioner has back-dated on purpose.
     if (practiceDate.value === previous) practiceDate.value = value
-  }
+  },
 )
 
 // Default to the first practice rather than making the practitioner choose.
@@ -229,28 +239,28 @@ watch(
   (options) => {
     if (!practiceId.value && options.length) practiceId.value = options[0].value
   },
-  { immediate: true }
+  { immediate: true },
 )
 
-function capitalise (text) {
+function capitalise(text) {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-async function quickAdd (option) {
+async function quickAdd(option) {
   await record({ inputMode: option.inputMode, inputValue: option.inputValue, count: option.count })
 }
 
-async function submit () {
+async function submit() {
   if (!canSubmit.value) return
   const value = Number(amount.value)
   await record({
     inputMode: inputMode.value,
     inputValue: value,
-    meterReading: inputMode.value === 'meter' ? value : null
+    meterReading: inputMode.value === 'meter' ? value : null,
   })
 }
 
-async function record (payload) {
+async function record(payload) {
   if (!practiceId.value) return
   saving.value = true
   try {
@@ -269,7 +279,7 @@ async function record (payload) {
       durationMinutes: durationMinutes.value || null,
       sessionLabel: sessionLabel.value || null,
       note: note.value,
-      kind: isCorrection.value ? 'correction' : 'accumulation'
+      kind: isCorrection.value ? 'correction' : 'accumulation',
     })
 
     notifyRecorded(entry)
@@ -280,7 +290,7 @@ async function record (payload) {
   }
 }
 
-function resolvePlainCount (payload) {
+function resolvePlainCount(payload) {
   return payload.inputMode === 'malas'
     ? countFromMalas(payload.inputValue, malaSize.value)
     : Math.round(Number(payload.inputValue) || 0)
@@ -290,9 +300,10 @@ function resolvePlainCount (payload) {
  * A plain acknowledgement with an undo. No exclamation, no encouragement —
  * the record is the point, not the act of recording it.
  */
-function notifyRecorded (entry) {
+function notifyRecorded(entry) {
   if (!entry) return
-  const suffix = entry.inputMode === 'meter' && entry.count === 0 ? 'Baseline set' : formatCount(entry.count)
+  const suffix =
+    entry.inputMode === 'meter' && entry.count === 0 ? 'Baseline set' : formatCount(entry.count)
   $q.notify({
     message: `${suffix} · ${selectedPractice.value?.name || ''}`,
     color: 'grey-9',
@@ -306,13 +317,13 @@ function notifyRecorded (entry) {
         handler: async () => {
           await practiceStore.deleteEntry(entry.id)
           syncStore.requestSync('write')
-        }
-      }
-    ]
+        },
+      },
+    ],
   })
 }
 
-async function reset () {
+async function reset() {
   amount.value = null
   note.value = ''
   durationMinutes.value = null

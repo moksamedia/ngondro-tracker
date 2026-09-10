@@ -8,7 +8,13 @@
         <div class="col-12 col-md-8 col-lg-9">
           <div v-if="!projections.length" class="ng-card q-pa-lg">
             <p class="ng-muted q-mb-sm">No active practices.</p>
-            <q-btn flat no-caps color="primary" label="Manage practices" :to="{ name: 'practices' }" />
+            <q-btn
+              flat
+              no-caps
+              color="primary"
+              label="Manage practices"
+              :to="{ name: 'practices' }"
+            />
           </div>
 
           <div v-else class="row q-col-gutter-md">
@@ -81,7 +87,7 @@ const today = computed(() => settingsStore.today)
 const projections = computed(() =>
   practiceStore.activePractices
     .map((practice) => practiceStore.projectionFor(practice.id))
-    .filter(Boolean)
+    .filter(Boolean),
 )
 
 const showFirstRun = computed(() => practiceStore.loaded && practiceStore.practices.length === 0)
@@ -97,7 +103,9 @@ const hasHistory = computed(() => practiceStore.entries.length > 0)
   padding: 16px 18px 12px;
 }
 
-.ng-panel__hint { font-size: 0.75rem; }
+.ng-panel__hint {
+  font-size: 0.75rem;
+}
 
 .ng-sticky {
   position: sticky;
@@ -105,6 +113,8 @@ const hasHistory = computed(() => practiceStore.entries.length > 0)
 }
 
 @media (max-width: 1023px) {
-  .ng-sticky { position: static; }
+  .ng-sticky {
+    position: static;
+  }
 }
 </style>

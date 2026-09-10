@@ -27,12 +27,12 @@ export const useSyncStore = defineStore('sync', () => {
   const pending = ref(0)
   const lastResult = ref(null)
 
-  function setRepositories (repos) {
+  function setRepositories(repos) {
     _repos = repos
     _client = createSyncClient({ db: repos.db, syncStateRepo: repos.syncState })
   }
 
-  async function initialise () {
+  async function initialise() {
     if (!_repos) return
     state.value = await _repos.syncState.all()
     if (!state.value.deviceId) {
@@ -43,14 +43,14 @@ export const useSyncStore = defineStore('sync', () => {
     _timer = setInterval(() => requestSync('timer'), SLOW_TIMER_MS)
   }
 
-  async function refreshPending () {
+  async function refreshPending() {
     if (!_client) return 0
     pending.value = await _client.pendingCount()
     return pending.value
   }
 
   /** Never awaited by a write path; the UI does not wait on the network. */
-  function requestSync (reason = 'manual') {
+  function requestSync(reason = 'manual') {
     if (!_client || !state.value.enabled) return
     if (_debounce) clearTimeout(_debounce)
     const delay = reason === 'write' ? WRITE_DEBOUNCE_MS : 0
@@ -59,7 +59,7 @@ export const useSyncStore = defineStore('sync', () => {
     }, delay)
   }
 
-  async function runCycle (reason = 'manual') {
+  async function runCycle(reason = 'manual') {
     if (!_client || _running) return null
     _running = true
     syncing.value = true
@@ -78,18 +78,18 @@ export const useSyncStore = defineStore('sync', () => {
     }
   }
 
-  async function saveConnection ({ serverUrl, token, enabled }) {
+  async function saveConnection({ serverUrl, token, enabled }) {
     if (!_repos) return
     await _repos.syncState.setMany({
       serverUrl: serverUrl ?? state.value.serverUrl,
       token: token ?? state.value.token,
-      enabled: enabled ?? state.value.enabled
+      enabled: enabled ?? state.value.enabled,
     })
     state.value = await _repos.syncState.all()
   }
 
   /** Used after restoring a snapshot: everything re-pushes as a fresh write. */
-  async function resetMarkers () {
+  async function resetMarkers() {
     if (!_client) return
     await _client.resetSyncMarkers()
     state.value = await _repos.syncState.all()
@@ -118,6 +118,6 @@ export const useSyncStore = defineStore('sync', () => {
     runCycle,
     refreshPending,
     saveConnection,
-    resetMarkers
+    resetMarkers,
   }
 })

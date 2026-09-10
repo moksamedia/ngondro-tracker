@@ -89,8 +89,8 @@
       </div>
 
       <p class="ng-practices__note ng-faint">
-        Order here is the order practices appear everywhere else. Archived practices
-        keep their history and stay out of the overview.
+        Order here is the order practices appear everywhere else. Archived practices keep their
+        history and stay out of the overview.
       </p>
 
       <PracticeForm v-model="formOpen" :practice="selected" />
@@ -113,7 +113,7 @@ const selected = ref(null)
 
 const practices = computed(() => practiceStore.practices)
 
-function progressFor (practice) {
+function progressFor(practice) {
   const projection = practiceStore.projectionFor(practice.id)
   if (!projection) return '—'
   const { displayTotal, target, percent } = projection.aggregates
@@ -121,17 +121,17 @@ function progressFor (practice) {
   return `${formatCount(displayTotal)} · ${formatPercent(percent, { decimals: 0 })}`
 }
 
-function add () {
+function add() {
   selected.value = null
   formOpen.value = true
 }
 
-function edit (practice) {
+function edit(practice) {
   selected.value = practice
   formOpen.value = true
 }
 
-async function move (index, direction) {
+async function move(index, direction) {
   const ordered = practices.value.map((practice) => practice.id)
   const target = index + direction
   if (target < 0 || target >= ordered.length) return
@@ -142,7 +142,10 @@ async function move (index, direction) {
 </script>
 
 <style lang="scss">
-.ng-practices__title { font-size: 1.35rem; margin: 0; }
+.ng-practices__title {
+  font-size: 1.35rem;
+  margin: 0;
+}
 
 .ng-practices__table {
   width: 100%;
@@ -159,7 +162,9 @@ async function move (index, direction) {
     padding: 12px 10px;
     border-bottom: 1px solid var(--ng-rule);
   }
-  th.text-right { text-align: right; }
+  th.text-right {
+    text-align: right;
+  }
 
   td {
     padding: 9px 10px;
@@ -167,12 +172,20 @@ async function move (index, direction) {
     vertical-align: middle;
   }
 
-  tbody tr:last-child td { border-bottom: none; }
-  tbody tr:hover { background: rgba(110, 91, 72, 0.04); }
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+  tbody tr:hover {
+    background: rgba(110, 91, 72, 0.04);
+  }
 }
 
-.ng-practices__drag-head { width: 74px; }
-.ng-practices__drag { white-space: nowrap; }
+.ng-practices__drag-head {
+  width: 74px;
+}
+.ng-practices__drag {
+  white-space: nowrap;
+}
 
 .ng-practices__name {
   display: inline-flex;
@@ -181,7 +194,9 @@ async function move (index, direction) {
   color: var(--ng-ink);
   text-decoration: none;
 
-  &:hover { text-decoration: underline; }
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .ng-practices__note {

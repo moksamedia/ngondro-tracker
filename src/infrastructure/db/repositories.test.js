@@ -33,7 +33,7 @@ const practiceInput = (overrides = {}) => ({
   malaSize: 108,
   status: 'active',
   startedOn: '2025-01-01',
-  ...overrides
+  ...overrides,
 })
 
 describe('sync fields', () => {
@@ -91,7 +91,7 @@ describe('tombstones', () => {
     const entry = await repos.entries.create({
       practiceId: practice.id,
       practiceDate: '2025-01-05',
-      count: 108
+      count: 108,
     })
 
     expect(await repos.entries.listByPractice(practice.id)).toHaveLength(1)
@@ -171,7 +171,7 @@ describe('meter chain reconciliation', () => {
     inputMode: 'meter',
     inputValue: meterReading,
     meterReading,
-    count: 0
+    count: 0,
   })
 
   /** The first reading sets a baseline; later ones become deltas. */
@@ -238,7 +238,7 @@ describe('meter chain reconciliation', () => {
       practiceDate: '2025-01-01',
       count: 540,
       inputMode: 'malas',
-      inputValue: 5
+      inputValue: 5,
     })
     expect((await repos.entries.get(entry.id)).count).toBe(540)
   })
@@ -252,8 +252,16 @@ describe('goals as history', () => {
    */
   it('supersedes rather than overwrites', async () => {
     const practice = await repos.practices.create(practiceInput())
-    const june = await repos.goals.create({ practiceId: practice.id, targetDate: '2026-06-01', rationale: 'first plan' })
-    const september = await repos.goals.create({ practiceId: practice.id, targetDate: '2026-09-01', rationale: 'revised' })
+    const june = await repos.goals.create({
+      practiceId: practice.id,
+      targetDate: '2026-06-01',
+      rationale: 'first plan',
+    })
+    const september = await repos.goals.create({
+      practiceId: practice.id,
+      targetDate: '2026-09-01',
+      rationale: 'revised',
+    })
 
     const history = await repos.goals.listByPractice(practice.id)
     expect(history).toHaveLength(2)
@@ -288,7 +296,7 @@ describe('practice ordering', () => {
     expect((await repos.practices.all()).map((practice) => practice.name)).toEqual([
       'Refuge',
       'Vajrasattva',
-      'Guru Yoga'
+      'Guru Yoga',
     ])
   })
 

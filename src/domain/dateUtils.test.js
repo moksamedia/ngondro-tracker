@@ -19,7 +19,7 @@ import {
   minDate,
   startOfMonth,
   startOfWeek,
-  toDayNumber
+  toDayNumber,
 } from './dateUtils.js'
 
 describe('isISODate', () => {

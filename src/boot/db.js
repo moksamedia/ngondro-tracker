@@ -35,7 +35,8 @@ export default defineBoot(async ({ app }) => {
   // week of inactivity under Intelligent Tracking Prevention. Ask on first
   // run and record the answer for Settings to surface.
   requestPersistentStorage().then((granted) => {
-    if (settingsStore.values.persistGranted !== granted) settingsStore.set('persistGranted', granted)
+    if (settingsStore.values.persistGranted !== granted)
+      settingsStore.set('persistGranted', granted)
   })
 
   // One shared notion of "today", so the whole app rolls over together when

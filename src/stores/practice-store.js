@@ -29,18 +29,18 @@ export const usePracticeStore = defineStore('practice', () => {
 
   const settingsStore = useSettingsStore()
 
-  function setRepositories (repos) {
+  function setRepositories(repos) {
     _repos = repos
   }
 
-  async function loadAll () {
+  async function loadAll() {
     if (!_repos) return
     loading.value = true
     try {
       const [loadedPractices, loadedEntries, loadedGoals] = await Promise.all([
         _repos.practices.all(),
         _repos.entries.listAll(),
-        _repos.goals.allActive()
+        _repos.goals.allActive(),
       ])
       practices.value = loadedPractices
       entries.value = loadedEntries
@@ -54,14 +54,18 @@ export const usePracticeStore = defineStore('practice', () => {
   /* ----------------------------------------------------------- derived state */
 
   const activePractices = computed(() =>
-    practices.value.filter((practice) => practice.status === 'active' || practice.status === 'planned')
+    practices.value.filter(
+      (practice) => practice.status === 'active' || practice.status === 'planned',
+    ),
   )
 
   const visiblePractices = computed(() =>
-    practices.value.filter((practice) => practice.status !== 'archived')
+    practices.value.filter((practice) => practice.status !== 'archived'),
   )
 
-  const practiceById = computed(() => new Map(practices.value.map((practice) => [practice.id, practice])))
+  const practiceById = computed(
+    () => new Map(practices.value.map((practice) => [practice.id, practice])),
+  )
 
   const entriesByPractice = computed(() => {
     const grouped = new Map()
@@ -94,14 +98,14 @@ export const usePracticeStore = defineStore('practice', () => {
           entries: entriesByPractice.value.get(practice.id) || [],
           activeGoal: activeGoalByPractice.value.get(practice.id) || null,
           today,
-          settings
-        })
+          settings,
+        }),
       )
     }
     return map
   })
 
-  function projectionFor (practiceId) {
+  function projectionFor(practiceId) {
     return projections.value.get(practiceId) || null
   }
 
@@ -129,40 +133,40 @@ export const usePracticeStore = defineStore('practice', () => {
     () =>
       practices.value.filter((row) => row.dirty).length +
       entries.value.filter((row) => row.dirty).length +
-      goals.value.filter((row) => row.dirty).length
+      goals.value.filter((row) => row.dirty).length,
   )
 
   /* --------------------------------------------------------------- practices */
 
-  async function createPractice (input) {
+  async function createPractice(input) {
     if (!_repos) return null
     const created = await _repos.practices.create(input)
     await loadAll()
     return created
   }
 
-  async function updatePractice (id, changes) {
+  async function updatePractice(id, changes) {
     if (!_repos) return null
     const updated = await _repos.practices.update(id, changes)
     await loadAll()
     return updated
   }
 
-  async function deletePractice (id) {
+  async function deletePractice(id) {
     if (!_repos) return null
     const result = await _repos.practices.remove(id)
     await loadAll()
     return result
   }
 
-  async function reorderPractices (orderedIds) {
+  async function reorderPractices(orderedIds) {
     if (!_repos) return 0
     const moved = await _repos.practices.reorder(orderedIds)
     await loadAll()
     return moved
   }
 
-  async function seedPreset (presetId, options) {
+  async function seedPreset(presetId, options) {
     if (!_repos) return []
     const created = await seedFromPreset(_repos, presetId, options)
     await loadAll()
@@ -183,7 +187,7 @@ export const usePracticeStore = defineStore('practice', () => {
    * the real delta by recomputing the whole chain, which is the only way an
    * out-of-order insert can be correct.
    */
-  async function logEntry (input) {
+  async function logEntry(input) {
     if (!_repos) return null
 
     const practice = practiceById.value.get(input.practiceId)
@@ -200,7 +204,7 @@ export const usePracticeStore = defineStore('practice', () => {
         inputValue: input.inputValue,
         meterReading: input.meterReading,
         malaSize,
-        previousReading: null
+        previousReading: null,
       })
 
     const created = await _repos.entries.create({
@@ -214,14 +218,14 @@ export const usePracticeStore = defineStore('practice', () => {
       meterReading: input.meterReading ?? null,
       kind: input.kind || (count < 0 ? 'correction' : 'accumulation'),
       note: input.note || '',
-      sessionLabel: input.sessionLabel ?? null
+      sessionLabel: input.sessionLabel ?? null,
     })
 
     // A first entry starts a planned practice.
     if (practice && practice.status === 'planned') {
       await _repos.practices.update(practice.id, {
         status: 'active',
-        startedOn: practice.startedOn || practiceDate
+        startedOn: practice.startedOn || practiceDate,
       })
     }
 
@@ -229,14 +233,14 @@ export const usePracticeStore = defineStore('practice', () => {
     return created
   }
 
-  async function updateEntry (id, changes) {
+  async function updateEntry(id, changes) {
     if (!_repos) return null
     const updated = await _repos.entries.update(id, changes)
     await loadAll()
     return updated
   }
 
-  async function deleteEntry (id) {
+  async function deleteEntry(id) {
     if (!_repos) return null
     const removed = await _repos.entries.remove(id)
     await loadAll()
@@ -245,14 +249,14 @@ export const usePracticeStore = defineStore('practice', () => {
 
   /* ------------------------------------------------------------------- goals */
 
-  async function setGoal (input) {
+  async function setGoal(input) {
     if (!_repos) return null
     const created = await _repos.goals.create(input)
     await loadAll()
     return created
   }
 
-  async function goalHistory (practiceId) {
+  async function goalHistory(practiceId) {
     if (!_repos) return []
     return _repos.goals.listByPractice(practiceId)
   }
@@ -284,6 +288,6 @@ export const usePracticeStore = defineStore('practice', () => {
     updateEntry,
     deleteEntry,
     setGoal,
-    goalHistory
+    goalHistory,
   }
 })

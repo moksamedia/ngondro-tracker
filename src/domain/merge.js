@@ -12,11 +12,11 @@
 const DEFAULT_MAX_SKEW_MS = 5 * 60 * 1000
 
 /** A tombstone is an ordinary row with `deletedAt` set. Nothing is hard-deleted. */
-export function isTombstone (record) {
+export function isTombstone(record) {
   return Boolean(record && record.deletedAt)
 }
 
-function timeOf (record) {
+function timeOf(record) {
   if (!record || !record.updatedAt) return -Infinity
   const parsed = Date.parse(record.updatedAt)
   return Number.isNaN(parsed) ? -Infinity : parsed
@@ -38,7 +38,7 @@ function timeOf (record) {
  *
  * Ties go to local, so replaying an identical pull changes nothing.
  */
-export function mergeRecord (local, remote) {
+export function mergeRecord(local, remote) {
   if (!local) return remote ?? null
   if (!remote) return local
 
@@ -52,7 +52,7 @@ export function mergeRecord (local, remote) {
 }
 
 /** Which side won, and whether the local row needs writing at all. */
-export function mergeDecision (local, remote) {
+export function mergeDecision(local, remote) {
   const winner = mergeRecord(local, remote)
   if (winner === local) return { winner: 'local', record: local, changed: false }
   if (!local) return { winner: 'remote', record: remote, changed: true }
@@ -70,7 +70,7 @@ export function mergeDecision (local, remote) {
  * Idempotent by construction — replaying the same batch produces the same
  * empty write set the second time.
  */
-export function mergeBatch (localById, remoteRows) {
+export function mergeBatch(localById, remoteRows) {
   const writes = []
   const skipped = []
 
@@ -100,15 +100,16 @@ export function mergeBatch (localById, remoteRows) {
  * badly wrong clock wins every conflict from then on, including ones dated
  * years in the future, and the failure is invisible until the data is wrong.
  */
-export function clampUpdatedAt (updatedAt, serverNow = new Date(), maxSkewMs = DEFAULT_MAX_SKEW_MS) {
-  const ceiling = (serverNow instanceof Date ? serverNow.getTime() : Date.parse(serverNow)) + maxSkewMs
+export function clampUpdatedAt(updatedAt, serverNow = new Date(), maxSkewMs = DEFAULT_MAX_SKEW_MS) {
+  const ceiling =
+    (serverNow instanceof Date ? serverNow.getTime() : Date.parse(serverNow)) + maxSkewMs
   const parsed = Date.parse(updatedAt)
   if (Number.isNaN(parsed)) return new Date(ceiling - maxSkewMs).toISOString()
   return parsed > ceiling ? new Date(ceiling).toISOString() : new Date(parsed).toISOString()
 }
 
 /** Clamp every replicated row in an incoming push payload. */
-export function clampIncoming (rows, serverNow = new Date(), maxSkewMs = DEFAULT_MAX_SKEW_MS) {
+export function clampIncoming(rows, serverNow = new Date(), maxSkewMs = DEFAULT_MAX_SKEW_MS) {
   return rows.map((row) => {
     const clamped = clampUpdatedAt(row.updatedAt, serverNow, maxSkewMs)
     if (clamped === row.updatedAt) return row
@@ -122,7 +123,7 @@ export function clampIncoming (rows, serverNow = new Date(), maxSkewMs = DEFAULT
  * Returns `accept` when the incoming row wins, or `conflict` with the server's
  * version attached so the client can overwrite locally and stop retrying.
  */
-export function resolvePush (stored, incoming) {
+export function resolvePush(stored, incoming) {
   if (!stored) return { outcome: 'accept', record: incoming }
   const winner = mergeRecord(stored, incoming)
   return winner === incoming

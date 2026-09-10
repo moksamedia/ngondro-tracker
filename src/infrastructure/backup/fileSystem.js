@@ -14,18 +14,22 @@
 
 import { daysBetween } from '../../domain/dateUtils.js'
 
-export function supportsDirectoryBackup () {
+export function supportsDirectoryBackup() {
   return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'
 }
 
-export function supportsFileDownload () {
+export function supportsFileDownload() {
   return typeof document !== 'undefined'
 }
 
 /** Prompts the practitioner to nominate a folder. Requires a user gesture. */
-export async function pickBackupDirectory () {
+export async function pickBackupDirectory() {
   if (!supportsDirectoryBackup()) throw new Error('This browser cannot write to a folder directly.')
-  return window.showDirectoryPicker({ id: 'ngondro-backups', mode: 'readwrite', startIn: 'documents' })
+  return window.showDirectoryPicker({
+    id: 'ngondro-backups',
+    mode: 'readwrite',
+    startIn: 'documents',
+  })
 }
 
 /**
@@ -33,7 +37,7 @@ export async function pickBackupDirectory () {
  * sessions, and re-requesting it needs a user gesture. `prompt: false` checks
  * quietly so the UI can show the state without interrupting anyone.
  */
-export async function verifyPermission (handle, { prompt = false } = {}) {
+export async function verifyPermission(handle, { prompt = false } = {}) {
   if (!handle) return 'none'
   try {
     const options = { mode: 'readwrite' }
@@ -46,9 +50,10 @@ export async function verifyPermission (handle, { prompt = false } = {}) {
   }
 }
 
-export async function writeSnapshotToDirectory (handle, filename, contents) {
+export async function writeSnapshotToDirectory(handle, filename, contents) {
   const permission = await verifyPermission(handle, { prompt: true })
-  if (permission !== 'granted') throw new Error('Permission to write to the backup folder was not granted.')
+  if (permission !== 'granted')
+    throw new Error('Permission to write to the backup folder was not granted.')
 
   const file = await handle.getFileHandle(filename, { create: true })
   const writable = await file.createWritable()
@@ -58,7 +63,7 @@ export async function writeSnapshotToDirectory (handle, filename, contents) {
 }
 
 /** Existing snapshots in the folder, newest first. */
-export async function listSnapshots (handle) {
+export async function listSnapshots(handle) {
   const permission = await verifyPermission(handle)
   if (permission !== 'granted') return []
 
@@ -74,7 +79,11 @@ export async function listSnapshots (handle) {
  * week, then one a month. A practice runs for years, and a folder holding one
  * file per day for five of them is a folder nobody will ever look in.
  */
-export async function pruneSnapshots (handle, today, { keepDailyDays = 14, keepWeeklyWeeks = 12 } = {}) {
+export async function pruneSnapshots(
+  handle,
+  today,
+  { keepDailyDays = 14, keepWeeklyWeeks = 12 } = {},
+) {
   const names = await listSnapshots(handle)
   const keep = new Set()
   const weekly = new Set()
@@ -114,7 +123,7 @@ export async function pruneSnapshots (handle, today, { keepDailyDays = 14, keepW
 }
 
 /** The fallback everywhere the directory API is unavailable. */
-export function downloadFile (filename, contents, type = 'application/json') {
+export function downloadFile(filename, contents, type = 'application/json') {
   if (!supportsFileDownload()) return false
   const blob = new Blob([contents], { type })
   const url = URL.createObjectURL(blob)
@@ -128,7 +137,7 @@ export function downloadFile (filename, contents, type = 'application/json') {
   return true
 }
 
-export async function readFileAsText (file) {
+export async function readFileAsText(file) {
   return typeof file.text === 'function'
     ? file.text()
     : new Promise((resolve, reject) => {
@@ -140,7 +149,7 @@ export async function readFileAsText (file) {
 }
 
 /** Days since the last backup, or null if there has never been one. */
-export function backupAge (lastBackupAt, today) {
+export function backupAge(lastBackupAt, today) {
   if (!lastBackupAt) return null
   return daysBetween(String(lastBackupAt).slice(0, 10), today)
 }
@@ -149,7 +158,7 @@ export function backupAge (lastBackupAt, today) {
  * How loudly to mention it. The escalation is the one nudge in this
  * application that earns its place — everything else about it is silent.
  */
-export function backupUrgency (age) {
+export function backupUrgency(age) {
   if (age === null) return 'never'
   if (age <= 7) return 'fine'
   if (age <= 30) return 'due'

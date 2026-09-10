@@ -12,7 +12,7 @@ import { addDays, daysBetween, toDayNumber } from './dateUtils.js'
 
 const formatterCache = new Map()
 
-function formatter (options) {
+function formatter(options) {
   const key = JSON.stringify(options)
   let instance = formatterCache.get(key)
   if (!instance) {
@@ -22,36 +22,38 @@ function formatter (options) {
   return instance
 }
 
-function asUtcDate (isoDate) {
+function asUtcDate(isoDate) {
   return new Date(`${isoDate}T00:00:00.000Z`)
 }
 
 /** "Wednesday, 11 June 2025" */
-export function formatLongDate (isoDate) {
+export function formatLongDate(isoDate) {
   if (!isoDate) return ''
-  return formatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(asUtcDate(isoDate))
+  return formatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
+    asUtcDate(isoDate),
+  )
 }
 
 /** "11 Jun 2025" */
-export function formatMediumDate (isoDate) {
+export function formatMediumDate(isoDate) {
   if (!isoDate) return ''
   return formatter({ day: 'numeric', month: 'short', year: 'numeric' }).format(asUtcDate(isoDate))
 }
 
 /** "11 Jun" — for axes and dense tables. */
-export function formatShortDate (isoDate) {
+export function formatShortDate(isoDate) {
   if (!isoDate) return ''
   return formatter({ day: 'numeric', month: 'short' }).format(asUtcDate(isoDate))
 }
 
 /** "June 2025" */
-export function formatMonth (isoDate) {
+export function formatMonth(isoDate) {
   if (!isoDate) return ''
   return formatter({ month: 'long', year: 'numeric' }).format(asUtcDate(isoDate))
 }
 
 /** Thousands-separated, which matters at six figures. */
-export function formatCount (value, { signed = false } = {}) {
+export function formatCount(value, { signed = false } = {}) {
   const number = Math.round(Number(value) || 0)
   const text = Math.abs(number).toLocaleString()
   if (number < 0) return `−${text}`
@@ -65,7 +67,7 @@ export function formatCount (value, { signed = false } = {}) {
  * practitioner did nothing; "—" says there is nothing to compute a rate from
  * yet. Conflating them is how a blank slate comes to look like a failure.
  */
-export function formatRate (value, { decimals = 1 } = {}) {
+export function formatRate(value, { decimals = 1 } = {}) {
   if (value === null || value === undefined || value === '') return '—'
   const number = Number(value)
   if (!Number.isFinite(number)) return '—'
@@ -74,14 +76,14 @@ export function formatRate (value, { decimals = 1 } = {}) {
   return number.toFixed(decimals)
 }
 
-export function formatPercent (ratio, { decimals = 1 } = {}) {
+export function formatPercent(ratio, { decimals = 1 } = {}) {
   if (ratio === null || ratio === undefined || ratio === '') return '—'
   const number = Number(ratio)
   if (!Number.isFinite(number)) return '—'
   return `${(number * 100).toFixed(decimals)}%`
 }
 
-export function pluralise (count, singular, plural = `${singular}s`) {
+export function pluralise(count, singular, plural = `${singular}s`) {
   return Math.abs(count) === 1 ? singular : plural
 }
 
@@ -92,7 +94,7 @@ export function pluralise (count, singular, plural = `${singular}s`) {
  * false precision, and rendering it as one invites a practitioner to believe
  * it.
  */
-export function formatDuration (days) {
+export function formatDuration(days) {
   const value = Math.round(Number(days) || 0)
   if (!Number.isFinite(value)) return '—'
   const magnitude = Math.abs(value)
@@ -112,7 +114,7 @@ export function formatDuration (days) {
 }
 
 /** "in about 8 months" / "8 months ago" / "today". */
-export function formatDistance (fromDate, toDate) {
+export function formatDistance(fromDate, toDate) {
   if (!fromDate || !toDate) return ''
   const days = daysBetween(fromDate, toDate)
   if (days === 0) return 'today'
@@ -122,7 +124,7 @@ export function formatDistance (fromDate, toDate) {
 }
 
 /** "3 days ago" for an instant rather than a civil date. */
-export function formatInstantDistance (instant, today) {
+export function formatInstantDistance(instant, today) {
   if (!instant) return 'never'
   return formatDistance(String(instant).slice(0, 10), today).replace('in about ', 'in ')
 }
@@ -133,24 +135,25 @@ export function formatInstantDistance (instant, today) {
  * "Four days behind pace" is legible. "1,847 counts behind" requires
  * arithmetic the practitioner should not have to do.
  */
-export function formatPaceGap (deltaDays) {
+export function formatPaceGap(deltaDays) {
   const days = Number(deltaDays) || 0
   const magnitude = Math.abs(days)
   if (magnitude < 1) return 'on track'
   const rounded = Math.round(magnitude)
-  const unit = magnitude < 14 ? `${rounded} ${pluralise(rounded, 'day')}` : formatDuration(magnitude)
+  const unit =
+    magnitude < 14 ? `${rounded} ${pluralise(rounded, 'day')}` : formatDuration(magnitude)
   return days > 0 ? `${unit} ahead` : `${unit} behind`
 }
 
 /** The label a completion estimate carries, never a bare date. */
-export function formatEstimate (estimate, today) {
+export function formatEstimate(estimate, today) {
   if (!estimate || !estimate.date) return null
   if (estimate.date === 'complete') return { date: null, text: 'Complete' }
   return {
     date: estimate.date,
     text: formatMediumDate(estimate.date),
     distance: formatDistance(today, estimate.date),
-    label: estimate.label
+    label: estimate.label,
   }
 }
 

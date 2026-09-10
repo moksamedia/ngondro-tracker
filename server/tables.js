@@ -26,7 +26,7 @@ export const TABLES = Object.freeze({
     'completedOn',
     'createdAt',
     'updatedAt',
-    'deletedAt'
+    'deletedAt',
   ]),
   entries: Object.freeze([
     'id',
@@ -43,7 +43,7 @@ export const TABLES = Object.freeze({
     'sessionLabel',
     'createdAt',
     'updatedAt',
-    'deletedAt'
+    'deletedAt',
   ]),
   goals: Object.freeze([
     'id',
@@ -55,14 +55,14 @@ export const TABLES = Object.freeze({
     'supersededAt',
     'createdAt',
     'updatedAt',
-    'deletedAt'
-  ])
+    'deletedAt',
+  ]),
 })
 
 export const TABLE_NAMES = Object.freeze(Object.keys(TABLES))
 
 /** Reduce an incoming row to known columns, with nothing undefined. */
-export function sanitiseRow (table, row) {
+export function sanitiseRow(table, row) {
   const columns = TABLES[table]
   if (!columns) return null
   if (!row || typeof row !== 'object' || typeof row.id !== 'string' || !row.id) return null
@@ -78,7 +78,7 @@ export function sanitiseRow (table, row) {
 }
 
 /** Shape a stored row for the wire, mapping `seq` onto the client's field. */
-export function toWireRow (table, row) {
+export function toWireRow(table, row) {
   const clean = sanitiseRow(table, row)
   if (!clean) return null
   return { ...clean, serverSeq: row.seq ?? null, dirty: 0 }

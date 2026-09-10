@@ -1,5 +1,9 @@
 <template>
-  <router-link :to="{ name: 'settings' }" class="ng-backup-nudge" :class="`ng-backup-nudge--${urgency}`">
+  <router-link
+    :to="{ name: 'settings' }"
+    class="ng-backup-nudge"
+    :class="`ng-backup-nudge--${urgency}`"
+  >
     <q-icon :name="icon" size="15px" />
     <span>{{ text }}</span>
   </router-link>
@@ -40,10 +44,14 @@ const icon = computed(() => (urgency.value === 'fine' ? 'check_circle_outline' :
   color: var(--ng-ink-faint);
   font-size: 0.76rem;
 
-  &:hover { color: var(--ng-ink-soft); }
+  &:hover {
+    color: var(--ng-ink-soft);
+  }
 }
 
-.ng-backup-nudge--due { color: #9c6c2e; }
+.ng-backup-nudge--due {
+  color: #9c6c2e;
+}
 .ng-backup-nudge--overdue,
 .ng-backup-nudge--never {
   color: #9c4a3c;
@@ -51,8 +59,12 @@ const icon = computed(() => (urgency.value === 'fine' ? 'check_circle_outline' :
 }
 
 body.body--dark {
-  .ng-backup-nudge--due { color: #d6a35c; }
+  .ng-backup-nudge--due {
+    color: #d6a35c;
+  }
   .ng-backup-nudge--overdue,
-  .ng-backup-nudge--never { color: #c47a68; }
+  .ng-backup-nudge--never {
+    color: #c47a68;
+  }
 }
 </style>

@@ -19,7 +19,7 @@ import { addDays, isISODate } from './dateUtils.js'
  * (a store, a repository) and pass the result down, never from inside a
  * calculation.
  */
-export function systemTimeZone () {
+export function systemTimeZone() {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   } catch {
@@ -29,7 +29,7 @@ export function systemTimeZone () {
 
 const partsFormatterCache = new Map()
 
-function partsFormatter (timeZone) {
+function partsFormatter(timeZone) {
   let formatter = partsFormatterCache.get(timeZone)
   if (!formatter) {
     formatter = new Intl.DateTimeFormat('en-US', {
@@ -40,7 +40,7 @@ function partsFormatter (timeZone) {
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
-      second: '2-digit'
+      second: '2-digit',
     })
     partsFormatterCache.set(timeZone, formatter)
   }
@@ -53,7 +53,7 @@ function partsFormatter (timeZone) {
  * it knows that 2025-03-09T10:30Z is 02:30 in New York but 03:30 a day later
  * in the year.
  */
-export function wallClockParts (instant, timeZone = systemTimeZone()) {
+export function wallClockParts(instant, timeZone = systemTimeZone()) {
   const date = instant instanceof Date ? instant : new Date(instant)
   if (Number.isNaN(date.getTime())) {
     throw new TypeError(`invalid instant: ${JSON.stringify(instant)}`)
@@ -72,13 +72,13 @@ export function wallClockParts (instant, timeZone = systemTimeZone()) {
     date: [
       String(parts.year).padStart(4, '0'),
       String(parts.month).padStart(2, '0'),
-      String(parts.day).padStart(2, '0')
-    ].join('-')
+      String(parts.day).padStart(2, '0'),
+    ].join('-'),
   }
 }
 
 /** The civil date, in a zone, ignoring the practice-day rule. */
-export function civilDate (instant, timeZone = systemTimeZone()) {
+export function civilDate(instant, timeZone = systemTimeZone()) {
   return wallClockParts(instant, timeZone).date
 }
 
@@ -89,14 +89,18 @@ export function civilDate (instant, timeZone = systemTimeZone()) {
  *     local = timestamp in tz
  *     return local.hour < dayStartHour ? local.date - 1 day : local.date
  */
-export function practiceDateFor (instant, dayStartHour = 4, timeZone = systemTimeZone()) {
+export function practiceDateFor(instant, dayStartHour = 4, timeZone = systemTimeZone()) {
   const local = wallClockParts(instant, timeZone)
   const boundary = normaliseDayStartHour(dayStartHour)
   return local.hour < boundary ? addDays(local.date, -1) : local.date
 }
 
 /** Today's practice day. Pass `now` in so tests can pin it. */
-export function currentPracticeDate (now = new Date(), dayStartHour = 4, timeZone = systemTimeZone()) {
+export function currentPracticeDate(
+  now = new Date(),
+  dayStartHour = 4,
+  timeZone = systemTimeZone(),
+) {
   return practiceDateFor(now, dayStartHour, timeZone)
 }
 
@@ -105,7 +109,7 @@ export function currentPracticeDate (now = new Date(), dayStartHour = 4, timeZon
  * carries a `practiceDate` but no known `occurredAt` and something needs a
  * rough position in time (chart tooltips, meter-chain ordering fallbacks).
  */
-export function practiceDayStartInstant (practiceDate, dayStartHour = 4) {
+export function practiceDayStartInstant(practiceDate, dayStartHour = 4) {
   if (!isISODate(practiceDate)) {
     throw new TypeError(`practiceDate must be YYYY-MM-DD, received ${JSON.stringify(practiceDate)}`)
   }
@@ -113,7 +117,7 @@ export function practiceDayStartInstant (practiceDate, dayStartHour = 4) {
   return `${practiceDate}T${hour}:00:00.000`
 }
 
-function normaliseDayStartHour (dayStartHour) {
+function normaliseDayStartHour(dayStartHour) {
   const hour = Number(dayStartHour)
   if (!Number.isFinite(hour)) return 4
   return Math.min(23, Math.max(0, Math.trunc(hour)))

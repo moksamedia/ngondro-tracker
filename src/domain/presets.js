@@ -27,14 +27,16 @@ export const PRACTICE_COLORS = Object.freeze([
   '#7D6A94', // muted violet
   '#A08B5F', // warm ochre
   '#4F7C7A', // teal
-  '#8C6E5D' // clay
+  '#8C6E5D', // clay
 ])
 
 /** Next unused colour, cycling once the palette is exhausted. */
-export function nextColor (usedColors = []) {
+export function nextColor(usedColors = []) {
   const used = new Set(usedColors)
-  return PRACTICE_COLORS.find((color) => !used.has(color)) ||
+  return (
+    PRACTICE_COLORS.find((color) => !used.has(color)) ||
     PRACTICE_COLORS[used.size % PRACTICE_COLORS.length]
+  )
 }
 
 const p = (name, unit, targetCount, description = '') => ({
@@ -43,7 +45,7 @@ const p = (name, unit, targetCount, description = '') => ({
   targetCount,
   description,
   kind: 'counted',
-  malaSize: 108
+  malaSize: 108,
 })
 
 export const PRESETS = Object.freeze([
@@ -57,8 +59,8 @@ export const PRESETS = Object.freeze([
       p('Bodhicitta', 'repetitions', 111111),
       p('Vajrasattva', 'mantras', 111111, 'Hundred-syllable mantra'),
       p('Mandala Offering', 'offerings', 111111),
-      p('Guru Yoga', 'repetitions', 111111)
-    ]
+      p('Guru Yoga', 'repetitions', 111111),
+    ],
   },
   {
     id: 'karma-kagyu',
@@ -69,8 +71,8 @@ export const PRESETS = Object.freeze([
       p('Refuge & Prostrations', 'prostrations', 111111),
       p('Vajrasattva', 'mantras', 111111, 'Hundred-syllable mantra'),
       p('Mandala Offering', 'offerings', 111111),
-      p('Guru Yoga', 'repetitions', 111111)
-    ]
+      p('Guru Yoga', 'repetitions', 111111),
+    ],
   },
   {
     id: 'gelug',
@@ -83,8 +85,8 @@ export const PRESETS = Object.freeze([
       p('Vajrasattva', 'mantras', 100000, 'Hundred-syllable mantra'),
       p('Mandala Offering', 'offerings', 100000),
       p('Water Bowl Offerings', 'bowls', 100000),
-      p('Guru Yoga', 'repetitions', 100000, 'Migtsema')
-    ]
+      p('Guru Yoga', 'repetitions', 100000, 'Migtsema'),
+    ],
   },
   {
     id: 'generic-four',
@@ -95,12 +97,12 @@ export const PRESETS = Object.freeze([
       p('Prostrations & Refuge', 'prostrations', 100000),
       p('Vajrasattva', 'mantras', 100000),
       p('Mandala Offering', 'offerings', 100000),
-      p('Guru Yoga', 'repetitions', 100000)
-    ]
-  }
+      p('Guru Yoga', 'repetitions', 100000),
+    ],
+  },
 ])
 
-export function findPreset (presetId) {
+export function findPreset(presetId) {
   return PRESETS.find((preset) => preset.id === presetId) || null
 }
 
@@ -111,7 +113,10 @@ export function findPreset (presetId) {
  * repository stamps those. Overrides let the setup screen apply a different
  * global target without editing the preset definition.
  */
-export function practicesFromPreset (presetId, { defaultTargetCount = null, defaultMalaSize = 108, startingSortOrder = 0, usedColors = [] } = {}) {
+export function practicesFromPreset(
+  presetId,
+  { defaultTargetCount = null, defaultMalaSize = 108, startingSortOrder = 0, usedColors = [] } = {},
+) {
   const preset = findPreset(presetId)
   if (!preset) return []
   const taken = [...usedColors]
@@ -131,7 +136,7 @@ export function practicesFromPreset (presetId, { defaultTargetCount = null, defa
       sortOrder: startingSortOrder + index,
       status: 'planned',
       startedOn: null,
-      completedOn: null
+      completedOn: null,
     }
   })
 }
@@ -143,5 +148,5 @@ export const COMMON_UNITS = Object.freeze([
   'mantras',
   'offerings',
   'bowls',
-  'recitations'
+  'recitations',
 ])

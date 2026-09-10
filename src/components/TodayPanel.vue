@@ -49,8 +49,8 @@
     </table>
 
     <p v-if="anyRequired" class="ng-faint ng-today__note">
-      “Needed” is the daily figure that reaches each target date. On the days you
-      practise you would need {{ activeDayNote }}.
+      “Needed” is the daily figure that reaches each target date. On the days you practise you would
+      need {{ activeDayNote }}.
     </p>
   </div>
 </template>
@@ -62,7 +62,7 @@ import { formatMalas } from '../domain/counting.js'
 
 const props = defineProps({
   projections: { type: Array, required: true },
-  todayTotals: { type: Map, required: true }
+  todayTotals: { type: Map, required: true },
 })
 
 const rows = computed(() =>
@@ -77,9 +77,9 @@ const rows = computed(() =>
       logged,
       required,
       perActiveDay: projection.pace?.perActiveDay ?? null,
-      ratio: required && required > 0 ? logged / required : logged > 0 ? 1 : 0
+      ratio: required && required > 0 ? logged / required : logged > 0 ? 1 : 0,
     }
-  })
+  }),
 )
 
 const anyRequired = computed(() => rows.value.some((row) => row.required !== null))
@@ -97,7 +97,7 @@ const activeDayNote = computed(() => {
     .join(', ')
 })
 
-function barTitle (row) {
+function barTitle(row) {
   if (row.required === null) return `${formatCount(row.logged)} logged today`
   return `${formatCount(row.logged)} of about ${formatRate(row.required, { decimals: 0 })} needed today`
 }
@@ -124,7 +124,10 @@ function barTitle (row) {
     vertical-align: middle;
   }
 
-  td + td, th + th { padding-left: 12px; }
+  td + td,
+  th + th {
+    padding-left: 12px;
+  }
 }
 
 .ng-today__name {
@@ -136,7 +139,9 @@ function barTitle (row) {
     color: var(--ng-ink);
     text-decoration: none;
   }
-  a:hover { text-decoration: underline; }
+  a:hover {
+    text-decoration: underline;
+  }
 }
 
 .ng-today__sub {
@@ -144,8 +149,12 @@ function barTitle (row) {
   line-height: 1.3;
 }
 
-.ng-today__bar-head { width: 34%; }
-.ng-today__bar-cell { width: 34%; }
+.ng-today__bar-head {
+  width: 34%;
+}
+.ng-today__bar-cell {
+  width: 34%;
+}
 
 .ng-today__bar {
   height: 5px;
@@ -168,5 +177,7 @@ function barTitle (row) {
   max-width: 52ch;
 }
 
-.ng-today__empty { font-size: 0.85rem; }
+.ng-today__empty {
+  font-size: 0.85rem;
+}
 </style>

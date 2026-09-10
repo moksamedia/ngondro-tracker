@@ -27,7 +27,7 @@ afterEach(() => {
 })
 
 const authed = (extra = {}) => ({
-  headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json', ...extra }
+  headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json', ...extra },
 })
 
 const practiceRow = (overrides = {}) => ({
@@ -48,11 +48,13 @@ const practiceRow = (overrides = {}) => ({
   createdAt: '2025-01-01T00:00:00.000Z',
   updatedAt: '2025-01-01T00:00:00.000Z',
   deletedAt: null,
-  ...overrides
+  ...overrides,
 })
 
 const push = (body) =>
-  call('/api/changes', { method: 'POST', ...authed(), body: JSON.stringify(body) }).then((r) => r.json())
+  call('/api/changes', { method: 'POST', ...authed(), body: JSON.stringify(body) }).then((r) =>
+    r.json(),
+  )
 
 const pull = (since = 0) => call(`/api/changes?since=${since}`, authed()).then((r) => r.json())
 
@@ -64,7 +66,9 @@ describe('authorisation', () => {
 
   /** A wrong token is rejected the same way. */
   it('rejects a wrong token', async () => {
-    expect((await call('/api/changes?since=0', { headers: { Authorization: 'Bearer wrong' } })).status).toBe(401)
+    expect(
+      (await call('/api/changes?since=0', { headers: { Authorization: 'Bearer wrong' } })).status,
+    ).toBe(401)
   })
 
   /** A server with no secret configured fails closed rather than open. */
@@ -89,7 +93,9 @@ describe('sequences', () => {
   it('advances monotonically on each push', async () => {
     const first = await push({ practices: [practiceRow()] })
     expect(first.seq).toBe(1)
-    const second = await push({ practices: [practiceRow({ id: 'p2', updatedAt: '2025-01-02T00:00:00.000Z' })] })
+    const second = await push({
+      practices: [practiceRow({ id: 'p2', updatedAt: '2025-01-02T00:00:00.000Z' })],
+    })
     expect(second.seq).toBe(2)
   })
 
@@ -120,7 +126,9 @@ describe('merge on push', () => {
   /** A newer row supersedes the stored one. */
   it('accepts a newer row', async () => {
     await push({ practices: [practiceRow({ name: 'Old' })] })
-    const result = await push({ practices: [practiceRow({ name: 'New', updatedAt: '2025-02-01T00:00:00.000Z' })] })
+    const result = await push({
+      practices: [practiceRow({ name: 'New', updatedAt: '2025-02-01T00:00:00.000Z' })],
+    })
     expect(result.applied).toEqual(['p1'])
     expect((await pull(0)).practices[0].name).toBe('New')
   })
@@ -130,8 +138,12 @@ describe('merge on push', () => {
    * client can overwrite locally and stop retrying rather than looping.
    */
   it('rejects a stale row and returns the server version', async () => {
-    await push({ practices: [practiceRow({ name: 'Newer', updatedAt: '2025-06-01T00:00:00.000Z' })] })
-    const result = await push({ practices: [practiceRow({ name: 'Older', updatedAt: '2025-01-01T00:00:00.000Z' })] })
+    await push({
+      practices: [practiceRow({ name: 'Newer', updatedAt: '2025-06-01T00:00:00.000Z' })],
+    })
+    const result = await push({
+      practices: [practiceRow({ name: 'Older', updatedAt: '2025-01-01T00:00:00.000Z' })],
+    })
 
     expect(result.applied).toEqual([])
     expect(result.conflicts).toHaveLength(1)
@@ -141,8 +153,17 @@ describe('merge on push', () => {
 
   /** The server applies delete-wins exactly as the client does. */
   it('will not let an edit resurrect a deleted row', async () => {
-    await push({ practices: [practiceRow({ deletedAt: '2025-01-05T00:00:00.000Z', updatedAt: '2025-01-05T00:00:00.000Z' })] })
-    const result = await push({ practices: [practiceRow({ name: 'Back', updatedAt: '2025-06-01T00:00:00.000Z' })] })
+    await push({
+      practices: [
+        practiceRow({
+          deletedAt: '2025-01-05T00:00:00.000Z',
+          updatedAt: '2025-01-05T00:00:00.000Z',
+        }),
+      ],
+    })
+    const result = await push({
+      practices: [practiceRow({ name: 'Back', updatedAt: '2025-06-01T00:00:00.000Z' })],
+    })
     expect(result.conflicts).toHaveLength(1)
   })
 
@@ -153,7 +174,12 @@ describe('merge on push', () => {
   it('stores and returns a tombstone as a complete row', async () => {
     await push({ practices: [practiceRow()] })
     await push({
-      practices: [practiceRow({ deletedAt: '2025-06-01T00:00:00.000Z', updatedAt: '2025-06-01T00:00:00.000Z' })]
+      practices: [
+        practiceRow({
+          deletedAt: '2025-06-01T00:00:00.000Z',
+          updatedAt: '2025-06-01T00:00:00.000Z',
+        }),
+      ],
     })
     const row = (await pull(0)).practices[0]
     expect(row.deletedAt).toBe('2025-06-01T00:00:00.000Z')
@@ -167,7 +193,9 @@ describe('clock skew', () => {
    * not win every subsequent conflict.
    */
   it('clamps an updatedAt far in the future', async () => {
-    await push({ practices: [practiceRow({ name: 'Skewed', updatedAt: '2099-01-01T00:00:00.000Z' })] })
+    await push({
+      practices: [practiceRow({ name: 'Skewed', updatedAt: '2099-01-01T00:00:00.000Z' })],
+    })
     const stored = (await pull(0)).practices[0]
     expect(Date.parse(stored.updatedAt)).toBeLessThan(Date.now() + 10 * 60 * 1000)
   })
@@ -182,20 +210,22 @@ describe('clock skew', () => {
   it('bounds the advantage of a skewed clock to the tolerance window', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2025-06-01T00:00:00.000Z'))
-    await push({ practices: [practiceRow({ name: 'Skewed', updatedAt: '2099-01-01T00:00:00.000Z' })] })
+    await push({
+      practices: [practiceRow({ name: 'Skewed', updatedAt: '2099-01-01T00:00:00.000Z' })],
+    })
     expect((await pull(0)).practices[0].updatedAt).toBe('2025-06-01T00:05:00.000Z')
 
     // Inside the tolerance window the skewed row still wins.
     vi.setSystemTime(new Date('2025-06-01T00:02:00.000Z'))
     const tooSoon = await push({
-      practices: [practiceRow({ name: 'Honest', updatedAt: '2025-06-01T00:02:00.000Z' })]
+      practices: [practiceRow({ name: 'Honest', updatedAt: '2025-06-01T00:02:00.000Z' })],
     })
     expect(tooSoon.applied).toEqual([])
 
     // Past it, an ordinary write wins ordinarily.
     vi.setSystemTime(new Date('2025-06-01T00:20:00.000Z'))
     const result = await push({
-      practices: [practiceRow({ name: 'Honest', updatedAt: '2025-06-01T00:20:00.000Z' })]
+      practices: [practiceRow({ name: 'Honest', updatedAt: '2025-06-01T00:20:00.000Z' })],
     })
     expect(result.applied).toEqual(['p1'])
     expect((await pull(0)).practices[0].name).toBe('Honest')
@@ -206,7 +236,7 @@ describe('payload hygiene', () => {
   /** Unknown columns are dropped rather than reaching the SQL. */
   it('ignores unknown fields', async () => {
     const result = await push({
-      practices: [{ ...practiceRow(), nefarious: 'DROP TABLE practices', dirty: 1, serverSeq: 99 }]
+      practices: [{ ...practiceRow(), nefarious: 'DROP TABLE practices', dirty: 1, serverSeq: 99 }],
     })
     expect(result.applied).toEqual(['p1'])
     const row = (await pull(0)).practices[0]

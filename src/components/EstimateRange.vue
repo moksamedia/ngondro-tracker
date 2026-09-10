@@ -11,13 +11,10 @@
 
     <template v-else>
       <div class="ng-figure ng-figure--md">{{ headline.text }}</div>
-      <div class="ng-muted ng-estimate__detail">
-        {{ headline.distance }} — {{ headline.label }}
-      </div>
+      <div class="ng-muted ng-estimate__detail">{{ headline.distance }} — {{ headline.label }}</div>
       <div v-if="bounds" class="ng-faint ng-estimate__detail ng-estimate__bounds">
-        Between {{ bounds.earliest.text }} and {{ bounds.latest.text }},
-        depending on whether the last {{ recentWindowDays }} days or the whole
-        history is the better guide.
+        Between {{ bounds.earliest.text }} and {{ bounds.latest.text }}, depending on whether the
+        last {{ recentWindowDays }} days or the whole history is the better guide.
       </div>
     </template>
   </div>
@@ -30,7 +27,7 @@ import { formatEstimate } from '../domain/formatting.js'
 const props = defineProps({
   completion: { type: Object, required: true },
   today: { type: String, required: true },
-  recentWindowDays: { type: Number, default: 30 }
+  recentWindowDays: { type: Number, default: 30 },
 })
 
 const headline = computed(() => formatEstimate(props.completion.headline, props.today) || {})

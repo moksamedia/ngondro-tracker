@@ -8,7 +8,9 @@ const src = fileURLToPath(new URL('./src', import.meta.url))
 export default defineConfig({
   plugins: [
     vue({ template: { transformAssetUrls: {} } }),
-    quasar({ sassVariables: fileURLToPath(new URL('./src/css/quasar.variables.scss', import.meta.url)) })
+    quasar({
+      sassVariables: fileURLToPath(new URL('./src/css/quasar.variables.scss', import.meta.url)),
+    }),
   ],
 
   // Quasar provides these to the application build; the test runner needs them
@@ -21,8 +23,8 @@ export default defineConfig({
       components: `${src}/components`,
       stores: `${src}/stores`,
       boot: `${src}/boot`,
-      assets: `${src}/assets`
-    }
+      assets: `${src}/assets`,
+    },
   },
 
   test: {
@@ -40,7 +42,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/domain/**', 'src/infrastructure/**', 'src/stores/**', 'server/**'],
       exclude: ['**/*.test.js', '**/*.vue', 'src/test/**'],
-      reporter: ['text', 'text-summary']
-    }
-  }
+      reporter: ['text', 'text-summary'],
+    },
+  },
 })

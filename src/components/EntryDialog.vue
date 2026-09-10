@@ -54,7 +54,15 @@
           </div>
         </div>
 
-        <q-input v-model="form.note" outlined dense type="textarea" autogrow label="Note" class="q-mt-sm" />
+        <q-input
+          v-model="form.note"
+          outlined
+          dense
+          type="textarea"
+          autogrow
+          label="Note"
+          class="q-mt-sm"
+        />
 
         <q-toggle
           v-model="form.isCorrection"
@@ -65,8 +73,8 @@
         />
 
         <p v-if="form.inputMode === 'meter'" class="ng-quickadd__baseline ng-muted">
-          Counter readings are stored as read; the count is the difference from the
-          previous reading. Changing this one re-derives every reading after it.
+          Counter readings are stored as read; the count is the difference from the previous
+          reading. Changing this one re-derives every reading after it.
         </p>
       </q-card-section>
 
@@ -97,7 +105,7 @@ import { formatCount } from '../domain/formatting.js'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   practice: { type: Object, required: true },
-  entry: { type: Object, default: null }
+  entry: { type: Object, default: null },
 })
 
 const emit = defineEmits(['update:modelValue', 'saved'])
@@ -110,13 +118,13 @@ const saving = ref(false)
 
 const open = computed({
   get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value)
+  set: (value) => emit('update:modelValue', value),
 })
 
 const modeOptions = [
   { label: 'Count', value: 'count' },
   { label: 'Malas', value: 'malas' },
-  { label: 'Counter', value: 'meter' }
+  { label: 'Counter', value: 'meter' },
 ]
 
 const blank = () => ({
@@ -126,7 +134,7 @@ const blank = () => ({
   durationMinutes: null,
   sessionLabel: '',
   note: '',
-  isCorrection: false
+  isCorrection: false,
 })
 
 const form = ref(blank())
@@ -148,11 +156,11 @@ watch(
           durationMinutes: props.entry.durationMinutes,
           sessionLabel: props.entry.sessionLabel || '',
           note: props.entry.note || '',
-          isCorrection: props.entry.kind === 'correction' || props.entry.count < 0
+          isCorrection: props.entry.kind === 'correction' || props.entry.count < 0,
         }
       : blank()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const malaSize = computed(() => props.practice.malaSize || settingsStore.values.defaultMalaSize)
@@ -173,16 +181,21 @@ const amountHint = computed(() => {
 
 const valid = computed(() => {
   const value = Number(form.value.inputValue)
-  return Number.isFinite(value) && form.value.practiceDate && (form.value.inputMode === 'meter' || value !== 0)
+  return (
+    Number.isFinite(value) &&
+    form.value.practiceDate &&
+    (form.value.inputMode === 'meter' || value !== 0)
+  )
 })
 
-function resolvedCount () {
+function resolvedCount() {
   const value = Number(form.value.inputValue)
-  const magnitude = form.value.inputMode === 'malas' ? countFromMalas(value, malaSize.value) : Math.round(value)
+  const magnitude =
+    form.value.inputMode === 'malas' ? countFromMalas(value, malaSize.value) : Math.round(value)
   return form.value.isCorrection ? -Math.abs(magnitude) : magnitude
 }
 
-async function save () {
+async function save() {
   if (!valid.value) return
   saving.value = true
   try {
@@ -195,7 +208,7 @@ async function save () {
       durationMinutes: form.value.durationMinutes || null,
       sessionLabel: form.value.sessionLabel || null,
       note: form.value.note,
-      kind: form.value.isCorrection ? 'correction' : 'accumulation'
+      kind: form.value.isCorrection ? 'correction' : 'accumulation',
     }
     // A meter entry's count is derived by the chain reconciliation, never set here.
     if (!isMeter) payload.count = resolvedCount()
@@ -214,7 +227,7 @@ async function save () {
   }
 }
 
-function reset () {
+function reset() {
   form.value = blank()
 }
 </script>
@@ -225,10 +238,18 @@ function reset () {
   max-width: 92vw;
 }
 
-.ng-entry-dialog__title { font-size: 1.1rem; }
-.ng-entry-dialog__sub { font-size: 0.82rem; margin-top: 2px; }
+.ng-entry-dialog__title {
+  font-size: 1.1rem;
+}
+.ng-entry-dialog__sub {
+  font-size: 0.82rem;
+  margin-top: 2px;
+}
 
 @media (max-width: 599px) {
-  .ng-entry-dialog { min-width: 0; width: 92vw; }
+  .ng-entry-dialog {
+    min-width: 0;
+    width: 92vw;
+  }
 }
 </style>

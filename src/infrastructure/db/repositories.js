@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   timeZone: null,
   lastBackupAt: null,
   persistGranted: null,
-  onboarded: false
+  onboarded: false,
 })
 
 export const DEFAULT_SYNC_STATE = Object.freeze({
@@ -36,27 +36,27 @@ export const DEFAULT_SYNC_STATE = Object.freeze({
   deviceId: null,
   token: null,
   serverUrl: '',
-  enabled: false
+  enabled: false,
 })
 
 /* ------------------------------------------------------------------ practices */
 
-export function createPracticesRepo (db) {
-  async function all () {
+export function createPracticesRepo(db) {
+  async function all() {
     return live(await db.practices.toArray()).sort(bySortOrder)
   }
 
-  async function get (id) {
+  async function get(id) {
     const record = await db.practices.get(id)
     return isLive(record) ? record : null
   }
 
-  async function listByStatus (...statuses) {
+  async function listByStatus(...statuses) {
     const wanted = new Set(statuses.flat())
     return (await all()).filter((practice) => wanted.has(practice.status))
   }
 
-  async function create (input) {
+  async function create(input) {
     const existing = await db.practices.toArray()
     const record = stampNew({
       name: '',
@@ -72,13 +72,13 @@ export function createPracticesRepo (db) {
       status: 'planned',
       startedOn: null,
       completedOn: null,
-      ...input
+      ...input,
     })
     await db.practices.put(record)
     return record
   }
 
-  async function update (id, changes) {
+  async function update(id, changes) {
     const record = await db.practices.get(id)
     if (!record) throw new Error(`Practice ${id} not found`)
     const next = stampUpdate(record, changes)
@@ -92,7 +92,7 @@ export function createPracticesRepo (db) {
    * row by row rather than depending on the receiving client to re-derive
    * the cascade from the parent.
    */
-  async function remove (id) {
+  async function remove(id) {
     const now = nowInstant()
     return db.transaction('rw', db.practices, db.entries, db.goals, async () => {
       const record = await db.practices.get(id)
@@ -111,11 +111,13 @@ export function createPracticesRepo (db) {
   }
 
   /** Reordering writes every moved row, since `sortOrder` replicates too. */
-  async function reorder (orderedIds) {
+  async function reorder(orderedIds) {
     const now = nowInstant()
     const records = live(await db.practices.bulkGet(orderedIds))
     const updated = records
-      .map((record, index) => (record.sortOrder === index ? null : stampUpdate(record, { sortOrder: index }, now)))
+      .map((record, index) =>
+        record.sortOrder === index ? null : stampUpdate(record, { sortOrder: index }, now),
+      )
       .filter(Boolean)
     if (updated.length) await db.practices.bulkPut(updated)
     return updated.length
@@ -124,39 +126,39 @@ export function createPracticesRepo (db) {
   return { all, get, listByStatus, create, update, remove, reorder }
 }
 
-function bySortOrder (a, b) {
+function bySortOrder(a, b) {
   if (a.sortOrder !== b.sortOrder) return (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
   return String(a.name).localeCompare(String(b.name))
 }
 
 /* -------------------------------------------------------------------- entries */
 
-export function createEntriesRepo (db) {
-  async function listByPractice (practiceId) {
+export function createEntriesRepo(db) {
+  async function listByPractice(practiceId) {
     const rows = await db.entries.where('practiceId').equals(practiceId).toArray()
     return orderEntriesChronologically(live(rows))
   }
 
-  async function listAll () {
+  async function listAll() {
     return orderEntriesChronologically(live(await db.entries.toArray()))
   }
 
-  async function listByDate (practiceDate) {
+  async function listByDate(practiceDate) {
     return live(await db.entries.where('practiceDate').equals(practiceDate).toArray())
   }
 
-  async function listInRange (from, to) {
+  async function listInRange(from, to) {
     return orderEntriesChronologically(
-      live(await db.entries.where('practiceDate').between(from, to, true, true).toArray())
+      live(await db.entries.where('practiceDate').between(from, to, true, true).toArray()),
     )
   }
 
-  async function get (id) {
+  async function get(id) {
     const record = await db.entries.get(id)
     return isLive(record) ? record : null
   }
 
-  async function create (input) {
+  async function create(input) {
     if (!input.practiceId) throw new Error('entry requires a practiceId')
     if (!input.practiceDate) throw new Error('entry requires a practiceDate')
     const record = stampNew({
@@ -169,14 +171,14 @@ export function createEntriesRepo (db) {
       kind: 'accumulation',
       note: '',
       sessionLabel: null,
-      ...input
+      ...input,
     })
     await db.entries.put(record)
     await reconcileMeterChain(record.practiceId)
     return (await db.entries.get(record.id)) || record
   }
 
-  async function update (id, changes) {
+  async function update(id, changes) {
     const record = await db.entries.get(id)
     if (!record) throw new Error(`Entry ${id} not found`)
     const next = stampUpdate(record, changes)
@@ -185,7 +187,7 @@ export function createEntriesRepo (db) {
     return (await db.entries.get(id)) || next
   }
 
-  async function remove (id) {
+  async function remove(id) {
     const record = await db.entries.get(id)
     if (!record) return null
     const next = stampTombstone(record)
@@ -205,7 +207,7 @@ export function createEntriesRepo (db) {
    * Rows whose count changes are marked dirty, because their count changed
    * and that has to replicate.
    */
-  async function reconcileMeterChain (practiceId) {
+  async function reconcileMeterChain(practiceId) {
     const rows = live(await db.entries.where('practiceId').equals(practiceId).toArray())
     if (!rows.some((row) => row.inputMode === 'meter')) return 0
 
@@ -218,7 +220,17 @@ export function createEntriesRepo (db) {
     return changed.length
   }
 
-  return { listByPractice, listAll, listByDate, listInRange, get, create, update, remove, reconcileMeterChain }
+  return {
+    listByPractice,
+    listAll,
+    listByDate,
+    listInRange,
+    get,
+    create,
+    update,
+    remove,
+    reconcileMeterChain,
+  }
 }
 
 /* ---------------------------------------------------------------------- goals */
@@ -228,32 +240,32 @@ export function createEntriesRepo (db) {
  * supersedes the previous goal rather than overwriting it, so "I originally
  * aimed for June and moved it to September" stays visible.
  */
-export function createGoalsRepo (db) {
-  async function listByPractice (practiceId) {
+export function createGoalsRepo(db) {
+  async function listByPractice(practiceId) {
     const rows = live(await db.goals.where('practiceId').equals(practiceId).toArray())
     return rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
   }
 
-  async function activeFor (practiceId) {
+  async function activeFor(practiceId) {
     return (await listByPractice(practiceId)).find((goal) => goal.active === 1) || null
   }
 
-  async function allActive () {
+  async function allActive() {
     const rows = live(await db.goals.toArray())
     return rows.filter((goal) => goal.active === 1)
   }
 
   /** Creating a goal supersedes whatever was active for that practice. */
-  async function create (input) {
+  async function create(input) {
     if (!input.practiceId) throw new Error('goal requires a practiceId')
     const now = nowInstant()
     return db.transaction('rw', db.goals, async () => {
-      const previous = live(await db.goals.where('practiceId').equals(input.practiceId).toArray()).filter(
-        (goal) => goal.active === 1
-      )
+      const previous = live(
+        await db.goals.where('practiceId').equals(input.practiceId).toArray(),
+      ).filter((goal) => goal.active === 1)
       if (previous.length) {
         await db.goals.bulkPut(
-          previous.map((goal) => stampUpdate(goal, { active: 0, supersededAt: now }, now))
+          previous.map((goal) => stampUpdate(goal, { active: 0, supersededAt: now }, now)),
         )
       }
       const record = stampNew(
@@ -263,16 +275,16 @@ export function createGoalsRepo (db) {
           rationale: '',
           active: 1,
           supersededAt: null,
-          ...input
+          ...input,
         },
-        now
+        now,
       )
       await db.goals.put(record)
       return record
     })
   }
 
-  async function remove (id) {
+  async function remove(id) {
     const record = await db.goals.get(id)
     if (!record) return null
     const next = stampTombstone(record)
@@ -285,24 +297,24 @@ export function createGoalsRepo (db) {
 
 /* ------------------------------------------------------------ settings & sync */
 
-export function createSettingsRepo (db) {
-  async function all () {
+export function createSettingsRepo(db) {
+  async function all() {
     const rows = await db.settings.toArray()
     const stored = Object.fromEntries(rows.map((row) => [row.key, row.value]))
     return { ...DEFAULT_SETTINGS, ...stored }
   }
 
-  async function get (key) {
+  async function get(key) {
     const row = await db.settings.get(key)
     return row ? row.value : DEFAULT_SETTINGS[key]
   }
 
-  async function set (key, value) {
+  async function set(key, value) {
     await db.settings.put({ key, value })
     return value
   }
 
-  async function setMany (values) {
+  async function setMany(values) {
     await db.settings.bulkPut(Object.entries(values).map(([key, value]) => ({ key, value })))
     return all()
   }
@@ -311,23 +323,23 @@ export function createSettingsRepo (db) {
 }
 
 /** Local only. `syncState` never replicates — it describes this device. */
-export function createSyncStateRepo (db) {
-  async function all () {
+export function createSyncStateRepo(db) {
+  async function all() {
     const rows = await db.syncState.toArray()
     return { ...DEFAULT_SYNC_STATE, ...Object.fromEntries(rows.map((row) => [row.key, row.value])) }
   }
 
-  async function get (key) {
+  async function get(key) {
     const row = await db.syncState.get(key)
     return row ? row.value : DEFAULT_SYNC_STATE[key]
   }
 
-  async function set (key, value) {
+  async function set(key, value) {
     await db.syncState.put({ key, value })
     return value
   }
 
-  async function setMany (values) {
+  async function setMany(values) {
     await db.syncState.bulkPut(Object.entries(values).map(([key, value]) => ({ key, value })))
     return all()
   }
@@ -337,13 +349,13 @@ export function createSyncStateRepo (db) {
 
 /* ------------------------------------------------------------------- assembly */
 
-export function createRepositories (db) {
+export function createRepositories(db) {
   return {
     db,
     practices: createPracticesRepo(db),
     entries: createEntriesRepo(db),
     goals: createGoalsRepo(db),
     settings: createSettingsRepo(db),
-    syncState: createSyncStateRepo(db)
+    syncState: createSyncStateRepo(db),
   }
 }

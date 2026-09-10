@@ -13,31 +13,31 @@ import { fileURLToPath } from 'node:url'
 
 const MIGRATIONS_DIR = fileURLToPath(new URL('./migrations/', import.meta.url))
 
-export function createTestD1 (migrations = ['0001_init.sql']) {
+export function createTestD1(migrations = ['0001_init.sql']) {
   const sqlite = new DatabaseSync(':memory:')
   for (const file of migrations) {
     sqlite.exec(readFileSync(`${MIGRATIONS_DIR}${file}`, 'utf8'))
   }
 
-  function prepare (sql) {
+  function prepare(sql) {
     let bound = []
     const statement = {
-      bind (...values) {
+      bind(...values) {
         bound = values
         return statement
       },
-      async all () {
+      async all() {
         return { results: sqlite.prepare(sql).all(...bound), success: true }
       },
-      async first () {
+      async first() {
         return sqlite.prepare(sql).get(...bound) ?? null
       },
-      async run () {
+      async run() {
         return { success: true, meta: sqlite.prepare(sql).run(...bound) }
       },
-      execSync () {
+      execSync() {
         sqlite.prepare(sql).run(...bound)
-      }
+      },
     }
     return statement
   }
@@ -45,7 +45,7 @@ export function createTestD1 (migrations = ['0001_init.sql']) {
   return {
     prepare,
     /** D1 runs a batch as a single transaction; so does this. */
-    async batch (statements) {
+    async batch(statements) {
       sqlite.exec('BEGIN')
       try {
         for (const statement of statements) statement.execSync()
@@ -56,10 +56,10 @@ export function createTestD1 (migrations = ['0001_init.sql']) {
       }
       return statements.map(() => ({ success: true }))
     },
-    close () {
+    close() {
       sqlite.close()
     },
-    raw: sqlite
+    raw: sqlite,
   }
 }
 
@@ -67,7 +67,7 @@ export function createTestD1 (migrations = ['0001_init.sql']) {
  * A `fetch` bound to the Worker, so the sync client can be driven end to end
  * without a network.
  */
-export function createTestFetch (worker, env) {
+export function createTestFetch(worker, env) {
   return async (url, init = {}) => {
     const request = new Request(new URL(url, 'https://ngondro.test').toString(), init)
     return worker.fetch(request, env)

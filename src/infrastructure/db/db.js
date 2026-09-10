@@ -22,7 +22,7 @@ export const REPLICATED_TABLES = Object.freeze(['practices', 'entries', 'goals']
 /** Every table, in the order an import should restore them. */
 export const ALL_TABLES = Object.freeze([...REPLICATED_TABLES, 'settings'])
 
-export function createDatabase (name = DB_NAME) {
+export function createDatabase(name = DB_NAME) {
   const db = new Dexie(name)
 
   // The sync fields from the specification are present from version 1. They
@@ -34,7 +34,7 @@ export function createDatabase (name = DB_NAME) {
     entries: 'id, practiceId, practiceDate, [practiceId+practiceDate], createdAt, dirty',
     goals: 'id, practiceId, active, dirty',
     settings: 'key',
-    syncState: 'key'
+    syncState: 'key',
   })
 
   return db

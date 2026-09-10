@@ -15,7 +15,7 @@ import {
   isTombstone,
   mergeBatch,
   mergeRecord,
-  resolvePush
+  resolvePush,
 } from './merge.js'
 
 const row = (overrides = {}) => ({
@@ -26,7 +26,7 @@ const row = (overrides = {}) => ({
   deletedAt: null,
   serverSeq: null,
   dirty: 0,
-  ...overrides
+  ...overrides,
 })
 
 describe('mergeRecord', () => {
@@ -56,21 +56,33 @@ describe('mergeRecord', () => {
    */
   it('lets a remote delete beat a newer local edit', () => {
     const local = row({ updatedAt: '2025-06-10T00:00:00.000Z' })
-    const remoteDelete = row({ updatedAt: '2025-06-01T00:00:00.000Z', deletedAt: '2025-06-01T00:00:00.000Z' })
+    const remoteDelete = row({
+      updatedAt: '2025-06-01T00:00:00.000Z',
+      deletedAt: '2025-06-01T00:00:00.000Z',
+    })
     expect(mergeRecord(local, remoteDelete)).toBe(remoteDelete)
   })
 
   /** ...and the reverse. */
   it('lets a local delete beat a newer remote edit', () => {
-    const localDelete = row({ updatedAt: '2025-06-01T00:00:00.000Z', deletedAt: '2025-06-01T00:00:00.000Z' })
+    const localDelete = row({
+      updatedAt: '2025-06-01T00:00:00.000Z',
+      deletedAt: '2025-06-01T00:00:00.000Z',
+    })
     const remote = row({ updatedAt: '2025-06-10T00:00:00.000Z' })
     expect(mergeRecord(localDelete, remote)).toBe(localDelete)
   })
 
   /** When both sides are tombstones, the ordinary timestamp rule resumes. */
   it('falls back to timestamps when both sides are deleted', () => {
-    const early = row({ updatedAt: '2025-06-01T00:00:00.000Z', deletedAt: '2025-06-01T00:00:00.000Z' })
-    const late = row({ updatedAt: '2025-06-10T00:00:00.000Z', deletedAt: '2025-06-10T00:00:00.000Z' })
+    const early = row({
+      updatedAt: '2025-06-01T00:00:00.000Z',
+      deletedAt: '2025-06-01T00:00:00.000Z',
+    })
+    const late = row({
+      updatedAt: '2025-06-10T00:00:00.000Z',
+      deletedAt: '2025-06-10T00:00:00.000Z',
+    })
     expect(mergeRecord(early, late)).toBe(late)
   })
 
@@ -102,7 +114,9 @@ describe('mergeBatch', () => {
    * the next push.
    */
   it('does not clobber a locally dirty row', () => {
-    const local = new Map([['e1', row({ updatedAt: '2025-06-01T00:00:00.000Z', dirty: 1, count: 500 })]])
+    const local = new Map([
+      ['e1', row({ updatedAt: '2025-06-01T00:00:00.000Z', dirty: 1, count: 500 })],
+    ])
     const result = mergeBatch(local, [row({ updatedAt: '2025-06-05T00:00:00.000Z', count: 108 })])
     expect(result.writes).toHaveLength(0)
     expect(result.skipped).toEqual([{ id: 'e1', reason: 'dirty' }])
@@ -143,13 +157,17 @@ describe('mergeBatch', () => {
   /** An older remote row is ignored rather than rolling local back. */
   it('ignores a remote row older than the local one', () => {
     const local = new Map([['e1', row({ updatedAt: '2025-06-10T00:00:00.000Z' })]])
-    expect(mergeBatch(local, [row({ updatedAt: '2025-06-01T00:00:00.000Z' })]).writes).toHaveLength(0)
+    expect(mergeBatch(local, [row({ updatedAt: '2025-06-01T00:00:00.000Z' })]).writes).toHaveLength(
+      0,
+    )
   })
 
   /** Tombstones travel as complete rows and merge by the same rules. */
   it('applies an incoming tombstone', () => {
     const local = new Map([['e1', row({ updatedAt: '2025-06-10T00:00:00.000Z' })]])
-    const result = mergeBatch(local, [row({ updatedAt: '2025-06-01T00:00:00.000Z', deletedAt: '2025-06-01T00:00:00.000Z' })])
+    const result = mergeBatch(local, [
+      row({ updatedAt: '2025-06-01T00:00:00.000Z', deletedAt: '2025-06-01T00:00:00.000Z' }),
+    ])
     expect(result.writes).toHaveLength(1)
     expect(result.writes[0].deletedAt).toBe('2025-06-01T00:00:00.000Z')
   })
@@ -184,7 +202,10 @@ describe('clampUpdatedAt', () => {
    */
   it('stops a runaway clock from winning every future conflict', () => {
     const serverNow = new Date('2025-06-01T00:00:00.000Z')
-    const skewed = clampIncoming([row({ updatedAt: '2099-01-01T00:00:00.000Z', count: 1 })], serverNow)[0]
+    const skewed = clampIncoming(
+      [row({ updatedAt: '2099-01-01T00:00:00.000Z', count: 1 })],
+      serverNow,
+    )[0]
     const honest = row({ updatedAt: '2025-06-02T00:00:00.000Z', count: 2 })
     expect(mergeRecord(skewed, honest)).toBe(honest)
     expect(skewed.updatedAtClamped).toBe(true)
@@ -192,7 +213,9 @@ describe('clampUpdatedAt', () => {
 
   /** An unparseable timestamp is replaced rather than allowed to be Infinity. */
   it('replaces an unparseable timestamp with the server clock', () => {
-    expect(clampUpdatedAt('nonsense', new Date('2025-06-01T00:00:00.000Z'))).toBe('2025-06-01T00:00:00.000Z')
+    expect(clampUpdatedAt('nonsense', new Date('2025-06-01T00:00:00.000Z'))).toBe(
+      '2025-06-01T00:00:00.000Z',
+    )
   })
 })
 
@@ -224,7 +247,10 @@ describe('resolvePush', () => {
 
   /** The server applies the same delete-wins rule the client does. */
   it('rejects an edit that would resurrect a deleted row', () => {
-    const stored = row({ updatedAt: '2025-06-01T00:00:00.000Z', deletedAt: '2025-06-01T00:00:00.000Z' })
+    const stored = row({
+      updatedAt: '2025-06-01T00:00:00.000Z',
+      deletedAt: '2025-06-01T00:00:00.000Z',
+    })
     const incoming = row({ updatedAt: '2025-06-10T00:00:00.000Z' })
     expect(resolvePush(stored, incoming).outcome).toBe('conflict')
   })

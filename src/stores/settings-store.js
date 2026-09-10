@@ -17,28 +17,28 @@ export const useSettingsStore = defineStore('settings', () => {
   const loaded = ref(false)
   const now = ref(new Date())
 
-  function setRepositories (repos) {
+  function setRepositories(repos) {
     _repos = repos
   }
 
-  async function load () {
+  async function load() {
     if (!_repos) return
     values.value = await _repos.settings.all()
     loaded.value = true
   }
 
-  async function set (key, value) {
+  async function set(key, value) {
     if (!_repos) return
     await _repos.settings.set(key, value)
     values.value = { ...values.value, [key]: value }
   }
 
-  async function setMany (changes) {
+  async function setMany(changes) {
     if (!_repos) return
     values.value = await _repos.settings.setMany(changes)
   }
 
-  function tick (date = new Date()) {
+  function tick(date = new Date()) {
     now.value = date
   }
 
@@ -53,7 +53,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const projectionSettings = computed(() => ({
     recentWindowDays: values.value.recentWindowDays,
     ewmaHalfLifeDays: values.value.ewmaHalfLifeDays,
-    restDayAllowance: values.value.restDayAllowance
+    restDayAllowance: values.value.restDayAllowance,
   }))
 
   return {
@@ -69,6 +69,6 @@ export const useSettingsStore = defineStore('settings', () => {
     load,
     set,
     setMany,
-    tick
+    tick,
   }
 })

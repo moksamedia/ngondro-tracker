@@ -43,7 +43,13 @@
 
           <div class="row q-col-gutter-sm q-mt-md">
             <div class="col">
-              <q-input v-model="candidateDateInput" outlined dense type="date" label="Or pick a date" />
+              <q-input
+                v-model="candidateDateInput"
+                outlined
+                dense
+                type="date"
+                label="Or pick a date"
+              />
             </div>
             <div class="col-auto">
               <q-input
@@ -89,17 +95,19 @@
         <div v-if="!pace" class="ng-faint">Set a target count to see the pace.</div>
 
         <div v-else-if="pace.overdue" class="ng-goal__overdue">
-          That date has passed. {{ formatCount(aggregates.remaining) }}
-          {{ practice.unit }} remain, so a new date is needed before there is a pace to state.
+          That date has passed. {{ formatCount(aggregates.remaining) }} {{ practice.unit }} remain,
+          so a new date is needed before there is a pace to state.
         </div>
 
-        <div v-else-if="pace.complete" class="ng-muted">
-          The target is already reached.
-        </div>
+        <div v-else-if="pace.complete" class="ng-muted">The target is already reached.</div>
 
         <table v-else class="ng-goal__table">
           <tbody>
-            <tr v-for="row in paceRows" :key="row.label" :class="{ 'ng-goal__row--lead': row.lead }">
+            <tr
+              v-for="row in paceRows"
+              :key="row.label"
+              :class="{ 'ng-goal__row--lead': row.lead }"
+            >
               <td class="ng-goal__row-label">
                 {{ row.label }}
                 <div v-if="row.note" class="ng-faint ng-goal__row-note">{{ row.note }}</div>
@@ -136,12 +144,18 @@ import { usePracticeStore } from '../stores/practice-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
 import { requiredPace } from '../domain/projections.js'
 import { addDays, daysBetween } from '../domain/dateUtils.js'
-import { formatCount, formatDistance, formatDuration, formatMediumDate, formatRate } from '../domain/formatting.js'
+import {
+  formatCount,
+  formatDistance,
+  formatDuration,
+  formatMediumDate,
+  formatRate,
+} from '../domain/formatting.js'
 
 const props = defineProps({
   projection: { type: Object, required: true },
   activeGoal: { type: Object, default: null },
-  history: { type: Array, default: () => [] }
+  history: { type: Array, default: () => [] },
 })
 
 const emit = defineEmits(['changed'])
@@ -161,7 +175,10 @@ const maxDays = 365 * 8
 
 const defaultDays = computed(() => {
   if (props.activeGoal?.targetDate) {
-    return Math.min(maxDays, Math.max(minDays, daysBetween(today.value, props.activeGoal.targetDate)))
+    return Math.min(
+      maxDays,
+      Math.max(minDays, daysBetween(today.value, props.activeGoal.targetDate)),
+    )
   }
   // Open on the EWMA estimate where there is one, so the slider starts
   // somewhere honest rather than at an arbitrary round number.
@@ -184,7 +201,7 @@ watch(
   () => aggregates.value.target,
   (value) => {
     if (candidateTarget.value === null) candidateTarget.value = value
-  }
+  },
 )
 
 const candidateDate = computed(() => addDays(today.value, daysAhead.value))
@@ -195,7 +212,7 @@ const candidateDateInput = computed({
     if (!value) return
     const days = daysBetween(today.value, value)
     daysAhead.value = Math.min(maxDays, Math.max(minDays, days))
-  }
+  },
 })
 
 const remainingForCandidate = computed(() => {
@@ -211,40 +228,44 @@ const pace = computed(() =>
     today: today.value,
     targetDate: candidateDate.value,
     consistency: aggregates.value.consistency,
-    malaSize: practice.value.malaSize
-  })
+    malaSize: practice.value.malaSize,
+  }),
 )
 
 const malaSize = computed(() => practice.value.malaSize)
 
 const paceRows = computed(() => {
   if (!pace.value || pace.value.overdue || pace.value.complete) return []
-  const malas = (value) => (malaSize.value && value !== null ? `${formatRate(value / malaSize.value)} ma` : '—')
+  const malas = (value) =>
+    malaSize.value && value !== null ? `${formatRate(value / malaSize.value)} ma` : '—'
 
   return [
     {
       label: 'Every day',
       count: formatRate(pace.value.perDay, { decimals: 0 }),
-      malas: malas(pace.value.perDay)
+      malas: malas(pace.value.perDay),
     },
     {
       label: 'On the days you practise',
       // The honest number, and the one most trackers omit.
       note: `at your consistency of ${Math.round(aggregates.value.consistency * 100)}%`,
-      count: pace.value.perActiveDay === null ? '—' : formatRate(pace.value.perActiveDay, { decimals: 0 }),
+      count:
+        pace.value.perActiveDay === null
+          ? '—'
+          : formatRate(pace.value.perActiveDay, { decimals: 0 }),
       malas: malas(pace.value.perActiveDay),
-      lead: true
+      lead: true,
     },
     {
       label: 'Each week',
       count: formatRate(pace.value.perWeek, { decimals: 0 }),
-      malas: malas(pace.value.perWeek)
+      malas: malas(pace.value.perWeek),
     },
     {
       label: 'Each month',
       count: formatRate(pace.value.perMonth, { decimals: 0 }),
-      malas: malas(pace.value.perMonth)
-    }
+      malas: malas(pace.value.perMonth),
+    },
   ]
 })
 
@@ -252,19 +273,20 @@ const changed = computed(() => {
   if (!props.activeGoal) return Boolean(candidateTarget.value)
   return (
     props.activeGoal.targetDate !== candidateDate.value ||
-    Number(props.activeGoal.targetCount ?? practice.value.targetCount) !== Number(candidateTarget.value) ||
+    Number(props.activeGoal.targetCount ?? practice.value.targetCount) !==
+      Number(candidateTarget.value) ||
     Boolean(rationale.value)
   )
 })
 
-async function save () {
+async function save() {
   saving.value = true
   try {
     await practiceStore.setGoal({
       practiceId: practice.value.id,
       targetDate: candidateDate.value,
       targetCount: Number(candidateTarget.value) || null,
-      rationale: rationale.value
+      rationale: rationale.value,
     })
     rationale.value = ''
     syncStore.requestSync('write')
@@ -276,7 +298,10 @@ async function save () {
 </script>
 
 <style lang="scss">
-.ng-goal__ticks { font-size: 0.72rem; margin-top: -4px; }
+.ng-goal__ticks {
+  font-size: 0.72rem;
+  margin-top: -4px;
+}
 
 .ng-goal__supersede {
   font-size: 0.75rem;
@@ -293,17 +318,35 @@ async function save () {
     border-top: 1px solid var(--ng-grid);
     vertical-align: baseline;
   }
-  td + td { padding-left: 14px; }
+  td + td {
+    padding-left: 14px;
+  }
 }
 
-.ng-goal__row-label { font-size: 0.88rem; }
-.ng-goal__row-note { font-size: 0.72rem; line-height: 1.3; margin-top: 1px; }
-.ng-goal__row-value { font-size: 1.15rem; white-space: nowrap; }
-.ng-goal__row-malas { font-size: 0.8rem; white-space: nowrap; }
+.ng-goal__row-label {
+  font-size: 0.88rem;
+}
+.ng-goal__row-note {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  margin-top: 1px;
+}
+.ng-goal__row-value {
+  font-size: 1.15rem;
+  white-space: nowrap;
+}
+.ng-goal__row-malas {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
 
 .ng-goal__row--lead {
-  .ng-goal__row-label { font-weight: 500; }
-  .ng-goal__row-value { font-size: 1.45rem; }
+  .ng-goal__row-label {
+    font-weight: 500;
+  }
+  .ng-goal__row-value {
+    font-size: 1.45rem;
+  }
 }
 
 .ng-goal__overdue {
@@ -320,9 +363,23 @@ async function save () {
   padding-top: 14px;
   border-top: 1px solid var(--ng-rule);
 
-  ul { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
-  li { padding: 5px 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.85rem;
+  }
+  li {
+    padding: 5px 0;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
 }
 
-.ng-goal__history-set { font-size: 0.75rem; margin-left: auto; }
+.ng-goal__history-set {
+  font-size: 0.75rem;
+  margin-left: auto;
+}
 </style>

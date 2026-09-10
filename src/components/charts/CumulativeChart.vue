@@ -18,7 +18,7 @@ const props = defineProps({
   series: { type: Array, required: true },
   today: { type: String, required: true },
   height: { type: Number, default: 320 },
-  showRequiredPace: { type: Boolean, default: true }
+  showRequiredPace: { type: Boolean, default: true },
 })
 
 const $q = useQuasar()
@@ -29,7 +29,7 @@ const theme = computed(() => chartTheme($q.dark.isActive))
  * practitioner's progress bar shows. The *rates* exclude it; the picture of
  * where they are does not.
  */
-function cumulative (projection) {
+function cumulative(projection) {
   let running = projection.aggregates.openingBalance
   return projection.aggregates.series
     .filter((point) => point.date <= props.today)
@@ -44,12 +44,12 @@ function cumulative (projection) {
  * target on the target date. Where the solid line sits against it is the whole
  * answer to "am I keeping up".
  */
-function requiredPaceLine (projection) {
+function requiredPaceLine(projection) {
   const goal = projection.onTrack
   if (!goal || !projection.aggregates.target) return null
   return [
     [goal.planStart, 0],
-    [goal.targetDate, projection.aggregates.target]
+    [goal.targetDate, projection.aggregates.target],
   ]
 }
 
@@ -67,7 +67,7 @@ const option = computed(() => {
       itemStyle: { color: practice.color },
       areaStyle: { color: practice.color, opacity: $q.dark.isActive ? 0.1 : 0.07 },
       data: cumulative(projection),
-      z: 3
+      z: 3,
     })
 
     if (props.showRequiredPace) {
@@ -81,7 +81,7 @@ const option = computed(() => {
           itemStyle: { color: practice.color },
           data: pace,
           z: 2,
-          tooltip: { show: false }
+          tooltip: { show: false },
         })
       }
     }
@@ -105,11 +105,11 @@ const option = computed(() => {
                 `<div style="display:flex;gap:8px;justify-content:space-between">
                    <span>${item.marker} ${item.seriesName}</span>
                    <span style="font-variant-numeric:tabular-nums">${formatCount(item.value[1])}</span>
-                 </div>`
+                 </div>`,
             )
             .join('')
         )
-      }
+      },
     },
     legend: {
       bottom: 0,
@@ -119,14 +119,14 @@ const option = computed(() => {
       textStyle: { color: theme.value.soft, fontSize: 11 },
       // The dashed reference lines are explained in prose beside the chart
       // rather than doubling the legend.
-      data: props.series.map((projection) => projection.practice.name)
+      data: props.series.map((projection) => projection.practice.name),
     },
     xAxis: {
       type: 'time',
       axisLine: { lineStyle: { color: theme.value.axis } },
       axisTick: { show: false },
       axisLabel: { color: theme.value.faint, fontSize: 11, hideOverlap: true },
-      splitLine: { show: false }
+      splitLine: { show: false },
     },
     yAxis: {
       type: 'value',
@@ -134,9 +134,9 @@ const option = computed(() => {
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: theme.value.faint, fontSize: 11, formatter: compactCount },
-      splitLine: { lineStyle: { color: theme.value.grid } }
+      splitLine: { lineStyle: { color: theme.value.grid } },
     },
-    series
+    series,
   }
 })
 </script>

@@ -18,7 +18,7 @@ import { sanitiseRow, TABLE_NAMES, TABLES, toWireRow } from './tables.js'
 const MAX_ROWS_PER_PUSH = 5000
 
 export default {
-  async fetch (request, env) {
+  async fetch(request, env) {
     const url = new URL(request.url)
 
     if (!url.pathname.startsWith('/api/')) {
@@ -47,7 +47,7 @@ export default {
     }
 
     return json({ error: 'not found' }, 404)
-  }
+  },
 }
 
 /**
@@ -55,7 +55,7 @@ export default {
  * token, held as a Worker secret, required as a bearer token on every request.
  * That is the entire auth model.
  */
-function authorise (request, env) {
+function authorise(request, env) {
   const expected = env.SYNC_TOKEN
   if (!expected) return json({ error: 'server has no SYNC_TOKEN configured' }, 503)
 
@@ -68,7 +68,7 @@ function authorise (request, env) {
 }
 
 /** Constant-time comparison, so the token cannot be recovered byte by byte. */
-function timingSafeEqual (a, b) {
+function timingSafeEqual(a, b) {
   if (a.length !== b.length) return false
   let difference = 0
   for (let index = 0; index < a.length; index += 1) {
@@ -77,7 +77,7 @@ function timingSafeEqual (a, b) {
   return difference === 0
 }
 
-async function readCounter (db) {
+async function readCounter(db) {
   const row = await db.prepare('SELECT value FROM sync_counter WHERE id = 1').first()
   return row?.value ?? 0
 }
@@ -91,7 +91,7 @@ async function readCounter (db) {
  * delete racing an edit. Rows here are small and the traffic is one person's,
  * so uniformity is worth more than bytes.
  */
-async function getChanges (db, since) {
+async function getChanges(db, since) {
   const seq = await readCounter(db)
   const payload = { seq }
 
@@ -114,7 +114,7 @@ async function getChanges (db, since) {
  * that a client watermark would step over: either the whole batch lands at
  * the new sequence, or none of it does and the client retries.
  */
-async function postChanges (db, body) {
+async function postChanges(db, body) {
   const serverNow = new Date()
   const incoming = {}
   let total = 0
@@ -134,12 +134,21 @@ async function postChanges (db, body) {
 
   if (total === 0) return { seq: await readCounter(db), applied: [], conflicts: [] }
   if (total > MAX_ROWS_PER_PUSH) {
-    return { error: `push too large: ${total} rows`, seq: await readCounter(db), applied: [], conflicts: [] }
+    return {
+      error: `push too large: ${total} rows`,
+      seq: await readCounter(db),
+      applied: [],
+      conflicts: [],
+    }
   }
 
   const stored = {}
   for (const table of TABLE_NAMES) {
-    stored[table] = await fetchExisting(db, table, incoming[table].map((row) => row.id))
+    stored[table] = await fetchExisting(
+      db,
+      table,
+      incoming[table].map((row) => row.id),
+    )
   }
 
   const applied = []
@@ -163,13 +172,13 @@ async function postChanges (db, body) {
 
   await db.batch([
     db.prepare('UPDATE sync_counter SET value = ? WHERE id = 1').bind(nextSeq),
-    ...writes
+    ...writes,
   ])
 
   return { seq: nextSeq, applied, conflicts }
 }
 
-async function fetchExisting (db, table, ids) {
+async function fetchExisting(db, table, ids) {
   const map = new Map()
   if (!ids.length) return map
   // Chunked because SQLite caps bound parameters per statement.
@@ -185,7 +194,7 @@ async function fetchExisting (db, table, ids) {
   return map
 }
 
-function upsertStatement (db, table, row, seq) {
+function upsertStatement(db, table, row, seq) {
   const columns = [...TABLES[table], 'seq']
   const values = columns.map((column) => (column === 'seq' ? seq : normalise(row[column])))
   const placeholders = columns.map(() => '?').join(', ')
@@ -195,25 +204,25 @@ function upsertStatement (db, table, row, seq) {
 }
 
 /** D1 accepts null, number and string; booleans and objects have to be reduced. */
-function normalise (value) {
+function normalise(value) {
   if (value === undefined || value === null) return null
   if (typeof value === 'boolean') return value ? 1 : 0
   if (typeof value === 'number' || typeof value === 'string') return value
   return JSON.stringify(value)
 }
 
-function corsHeaders () {
+function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type'
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   }
 }
 
-function json (body, status = 200) {
+function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', ...corsHeaders() }
+    headers: { 'Content-Type': 'application/json', ...corsHeaders() },
   })
 }
 

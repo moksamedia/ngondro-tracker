@@ -15,7 +15,7 @@ import {
   formatMediumDate,
   formatPaceGap,
   formatPercent,
-  formatRate
+  formatRate,
 } from './formatting.js'
 
 describe('date formatting', () => {
