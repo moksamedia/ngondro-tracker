@@ -22,12 +22,12 @@
             </router-link>
           </td>
           <td class="text-right ng-tnum">
-            {{ formatCount(row.logged) }}
+            {{ formatAmount(row.logged, row.practice) }}
           </td>
           <td class="text-right ng-tnum ng-muted">
             <template v-if="row.required === null">—</template>
             <template v-else>
-              {{ formatRate(row.required, { decimals: 0 }) }}
+              {{ formatAmountRate(row.required, row.practice) }}
             </template>
           </td>
           <td class="ng-today__bar-cell">
@@ -51,7 +51,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { formatCount, formatRate } from '../domain/formatting.js'
+import { formatAmount, formatAmountRate } from '../domain/amounts.js'
 
 const props = defineProps({
   projections: { type: Array, required: true },
@@ -64,6 +64,7 @@ const rows = computed(() =>
     const required = projection.pace && !projection.pace.overdue ? projection.pace.perDay : null
     return {
       id: projection.practice.id,
+      practice: projection.practice,
       name: projection.practice.name,
       color: projection.practice.color,
       logged,
@@ -85,13 +86,15 @@ const activeDayNote = computed(() => {
   const withPace = rows.value.filter((row) => row.perActiveDay)
   if (!withPace.length) return 'more'
   return withPace
-    .map((row) => `${formatRate(row.perActiveDay, { decimals: 0 })} of ${row.name.toLowerCase()}`)
+    .map(
+      (row) => `${formatAmountRate(row.perActiveDay, row.practice)} of ${row.name.toLowerCase()}`,
+    )
     .join(', ')
 })
 
 function barTitle(row) {
-  if (row.required === null) return `${formatCount(row.logged)} logged today`
-  return `${formatCount(row.logged)} of about ${formatRate(row.required, { decimals: 0 })} needed today`
+  if (row.required === null) return `${formatAmount(row.logged, row.practice)} logged today`
+  return `${formatAmount(row.logged, row.practice)} of about ${formatAmountRate(row.required, row.practice)} needed today`
 }
 </script>
 

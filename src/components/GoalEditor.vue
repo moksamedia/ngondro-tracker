@@ -52,7 +52,9 @@
               />
             </div>
             <div class="col-auto">
+              <DurationInput v-if="timed" v-model="candidateTarget" label="Target time" />
               <q-input
+                v-else
                 v-model.number="candidateTarget"
                 outlined
                 dense
@@ -92,11 +94,13 @@
       <div class="col-12 col-md-6">
         <div class="ng-label q-mb-sm">What this would mean</div>
 
-        <div v-if="!pace" class="ng-faint">Set a target count to see the pace.</div>
+        <div v-if="!pace" class="ng-faint">
+          Set a target {{ timed ? 'time' : 'count' }} to see the pace.
+        </div>
 
         <div v-else-if="pace.overdue" class="ng-goal__overdue">
-          That date has passed. {{ formatCount(aggregates.remaining) }} {{ practice.unit }} remain,
-          so a new date is needed before there is a pace to state.
+          That date has passed. {{ remainingText }} remain{{ timed ? 's' : '' }}, so a new date is
+          needed before there is a pace to state.
         </div>
 
         <div v-else-if="pace.complete" class="ng-muted">The target is already reached.</div>
@@ -139,17 +143,13 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import DurationInput from './DurationInput.vue'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
 import { requiredPace } from '../domain/projections.js'
 import { addDays, daysBetween } from '../domain/dateUtils.js'
-import {
-  formatCount,
-  formatDistance,
-  formatDuration,
-  formatMediumDate,
-  formatRate,
-} from '../domain/formatting.js'
+import { formatDistance, formatDuration, formatMediumDate } from '../domain/formatting.js'
+import { amountUnit, formatAmount, formatAmountRate, isTimed } from '../domain/amounts.js'
 
 const props = defineProps({
   projection: { type: Object, required: true },
@@ -166,7 +166,15 @@ const saving = ref(false)
 const showHistory = ref(false)
 
 const practice = computed(() => props.projection.practice)
+const timed = computed(() => isTimed(practice.value))
 const aggregates = computed(() => props.projection.aggregates)
+
+/** "6,000 prostrations", or "62h 30m" where the figure carries its own unit. */
+const remainingText = computed(() =>
+  [formatAmount(aggregates.value.remaining, practice.value), amountUnit(practice.value)]
+    .filter(Boolean)
+    .join(' '),
+)
 const today = computed(() => props.projection.today)
 
 const minDays = 14
@@ -230,30 +238,29 @@ const pace = computed(() =>
   }),
 )
 
+const rate = (value) => formatAmountRate(value, practice.value)
+
 const paceRows = computed(() => {
   if (!pace.value || pace.value.overdue || pace.value.complete) return []
   return [
     {
       label: 'Every day',
-      count: formatRate(pace.value.perDay, { decimals: 0 }),
+      count: rate(pace.value.perDay),
     },
     {
       label: 'On the days you practise',
       // The honest number, and the one most trackers omit.
       note: `at your consistency of ${Math.round(aggregates.value.consistency * 100)}%`,
-      count:
-        pace.value.perActiveDay === null
-          ? '—'
-          : formatRate(pace.value.perActiveDay, { decimals: 0 }),
+      count: pace.value.perActiveDay === null ? '—' : rate(pace.value.perActiveDay),
       lead: true,
     },
     {
       label: 'Each week',
-      count: formatRate(pace.value.perWeek, { decimals: 0 }),
+      count: rate(pace.value.perWeek),
     },
     {
       label: 'Each month',
-      count: formatRate(pace.value.perMonth, { decimals: 0 }),
+      count: rate(pace.value.perMonth),
     },
   ]
 })

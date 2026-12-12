@@ -39,12 +39,15 @@
 
 <script setup>
 import { computed } from 'vue'
-import { formatCount, formatMediumDate, formatPercent, formatRate } from '../domain/formatting.js'
+import { formatCount, formatMediumDate, formatPercent } from '../domain/formatting.js'
+import { formatAmount, formatAmountRate, isTimed } from '../domain/amounts.js'
 
 const props = defineProps({
   projection: { type: Object, required: true },
 })
 
+const practice = computed(() => props.projection.practice)
+const timed = computed(() => isTimed(practice.value))
 const aggregates = computed(() => props.projection.aggregates)
 const rates = computed(() => props.projection.rates)
 const statistics = computed(() => props.projection.statistics)
@@ -53,30 +56,34 @@ const stats = computed(() => {
   const list = [
     {
       label: 'Recent pace',
-      value: `${formatRate(rates.value.ewma, { decimals: 0 })}/day`,
+      value: `${rate(rates.value.ewma)}/day`,
     },
     {
       label: `Last ${rates.value.recentWindowDays} days`,
-      value: `${formatRate(rates.value.recent, { decimals: 0 })}/day`,
+      value: `${rate(rates.value.recent)}/day`,
     },
     {
       label: 'Since you started',
-      value: `${formatRate(rates.value.overall, { decimals: 0 })}/day`,
+      value: `${rate(rates.value.overall)}/day`,
     },
     {
       label: 'Per active day',
-      value: `${formatRate(rates.value.active, { decimals: 0 })}`,
+      value: rate(rates.value.active),
       note: 'on days you practise',
     },
     {
       label: 'Best day',
-      value: statistics.value.bestDay ? formatCount(statistics.value.bestDay.count) : '—',
+      value: statistics.value.bestDay
+        ? formatAmount(statistics.value.bestDay.count, practice.value)
+        : '—',
       note: statistics.value.bestDay ? formatMediumDate(statistics.value.bestDay.date) : null,
     },
     {
       label: 'Average session',
-      value: formatRate(statistics.value.averageSession, { decimals: 0 }),
-      note: 'across sessions with a positive count',
+      value: rate(statistics.value.averageSession),
+      note: timed.value
+        ? 'across sessions with positive time'
+        : 'across sessions with a positive count',
     },
     {
       label: 'Current streak',
@@ -94,7 +101,8 @@ const stats = computed(() => {
 
   // Time only appears where it was actually recorded — an empty "0 minutes"
   // reads as a failure to log rather than an absence of the question.
-  if (statistics.value.sessionsWithDuration > 0) {
+  // A timed practice's entries are the time, so there is nothing separate to add.
+  if (!timed.value && statistics.value.sessionsWithDuration > 0) {
     list.push({
       label: 'Time logged',
       value: formatHours(statistics.value.totalMinutes),
@@ -105,13 +113,15 @@ const stats = computed(() => {
   if (aggregates.value.openingBalance > 0) {
     list.push({
       label: 'Opening balance',
-      value: formatCount(aggregates.value.openingBalance),
+      value: formatAmount(aggregates.value.openingBalance, practice.value),
       note: 'counted toward progress, excluded from every rate',
     })
   }
 
   return list
 })
+
+const rate = (value) => formatAmountRate(value, practice.value)
 
 function formatHours(minutes) {
   if (minutes < 90) return `${Math.round(minutes)} min`
