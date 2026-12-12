@@ -12,6 +12,7 @@
  */
 
 import { ALL_TABLES, EXPORT_SCHEMA_VERSION, REPLICATED_TABLES } from '../db/db.js'
+import { isTimed } from '../../domain/amounts.js'
 import { mergeRecord } from '../../domain/merge.js'
 import { nowInstant } from '../db/record.js'
 
@@ -254,9 +255,14 @@ export function entriesToCsv(entries, practices) {
   return lines.join('\n')
 }
 
-/** Whole days across every practice, for spreadsheet work. */
+/**
+ * Whole days across every practice, for spreadsheet work.
+ *
+ * Counts and minutes are different things, so each kind gets a total of its
+ * own and a timed practice's heading says it is in minutes.
+ */
 export function dailyTotalsToCsv(entries, practices) {
-  const names = practices.map((practice) => practice.name)
+  const heading = (practice) => (isTimed(practice) ? `${practice.name} (minutes)` : practice.name)
   const byDate = new Map()
   const byId = new Map(practices.map((practice) => [practice.id, practice]))
 
@@ -266,16 +272,29 @@ export function dailyTotalsToCsv(entries, practices) {
     if (!practice) continue
     if (!byDate.has(entry.practiceDate)) byDate.set(entry.practiceDate, new Map())
     const day = byDate.get(entry.practiceDate)
-    day.set(practice.name, (day.get(practice.name) || 0) + entry.count)
+    day.set(practice.id, (day.get(practice.id) || 0) + entry.count)
   }
 
-  const lines = [['date', ...names, 'total'].map(csvCell).join(',')]
+  const hasTimed = practices.some(isTimed)
+  const hasCounted = practices.some((practice) => !isTimed(practice))
+  const totals = []
+  if (hasCounted || !hasTimed) {
+    totals.push({ label: hasTimed ? 'total (counts)' : 'total', timed: false })
+  }
+  if (hasTimed) totals.push({ label: 'total (minutes)', timed: true })
+
+  const header = [...practices.map(heading), ...totals.map((total) => total.label)]
+  const lines = [['date', ...header].map(csvCell).join(',')]
   for (const date of [...byDate.keys()].sort()) {
     const day = byDate.get(date)
-    const values = names.map((name) => day.get(name) || 0)
-    lines.push(
-      [date, ...values, values.reduce((sum, value) => sum + value, 0)].map(csvCell).join(','),
+    const values = practices.map((practice) => day.get(practice.id) || 0)
+    const sums = totals.map((total) =>
+      practices.reduce(
+        (sum, practice, index) => (isTimed(practice) === total.timed ? sum + values[index] : sum),
+        0,
+      ),
     )
+    lines.push([date, ...values, ...sums].map(csvCell).join(','))
   }
   return lines.join('\n')
 }

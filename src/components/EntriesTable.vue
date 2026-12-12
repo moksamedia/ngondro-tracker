@@ -41,7 +41,7 @@
           :class="{ 'ng-entries__editable': !isMeter(cell.row) }"
         >
           <span :class="{ 'ng-correction': cell.row.count < 0 }">
-            {{ formatCount(cell.row.count, { signed: cell.row.count < 0 }) }}
+            {{ formatAmount(cell.row.count, practice, { signed: cell.row.count < 0 }) }}
           </span>
 
           <!-- A meter row's count is derived from the reading chain, so it is
@@ -53,10 +53,20 @@
             buttons
             label-set="Save"
             label-cancel="Cancel"
-            :title="`${formatMediumDate(cell.row.practiceDate)} — ${practice.unit}`"
+            :title="`${formatMediumDate(cell.row.practiceDate)}${amountUnit(practice) ? ` — ${amountUnit(practice)}` : ''}`"
             @save="(value) => saveCount(cell.row, value)"
           >
+            <!-- DurationInput types a length of time and cannot type a minus
+                 sign, so a correction is edited as its size and keeps its sign. -->
+            <DurationInput
+              v-if="timed"
+              :model-value="Math.abs(scope.value)"
+              @update:model-value="
+                (minutes) => (scope.value = (cell.row.count < 0 ? -1 : 1) * (minutes ?? 0))
+              "
+            />
             <q-input
+              v-else
               v-model.number="scope.value"
               type="number"
               inputmode="numeric"
@@ -129,10 +139,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useQuasar } from 'quasar'
+import DurationInput from './DurationInput.vue'
 import EntryDialog from './EntryDialog.vue'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
 import { formatCount, formatMediumDate } from '../domain/formatting.js'
+import { amountUnit, formatAmount, isTimed } from '../domain/amounts.js'
 import { meterAnomalies } from '../domain/counting.js'
 import { entriesToCsv } from '../infrastructure/backup/exportImport.js'
 import { downloadFile } from '../infrastructure/backup/fileSystem.js'
@@ -155,36 +167,42 @@ const pagination = ref({ sortBy: 'practiceDate', descending: true, rowsPerPage: 
 /** Newest first: the recent end of a years-long record is the useful end. */
 const rows = computed(() => [...props.entries].reverse())
 
+const timed = computed(() => isTimed(props.practice))
+
 const anomalies = computed(() => meterAnomalies(props.entries))
 
-const columns = computed(() => [
-  { name: 'practiceDate', label: 'Day', field: 'practiceDate', align: 'left', sortable: true },
-  {
-    name: 'count',
-    label: props.practice.unit || 'Count',
-    field: 'count',
-    align: 'right',
-    sortable: true,
-  },
-  { name: 'mode', label: 'Entered as', field: 'inputMode', align: 'left' },
-  {
-    name: 'durationMinutes',
-    label: 'Minutes',
-    field: 'durationMinutes',
-    align: 'right',
-    format: (value) => (value ? String(value) : '—'),
-    sortable: true,
-  },
-  {
-    name: 'sessionLabel',
-    label: 'Session',
-    field: 'sessionLabel',
-    align: 'left',
-    format: (v) => v || '',
-  },
-  { name: 'note', label: 'Note', field: 'note', align: 'left' },
-  { name: 'actions', label: '', field: 'id', align: 'right' },
-])
+const columns = computed(() => {
+  const list = [
+    { name: 'practiceDate', label: 'Day', field: 'practiceDate', align: 'left', sortable: true },
+    {
+      name: 'count',
+      label: timed.value ? 'Time' : props.practice.unit || 'Count',
+      field: 'count',
+      align: 'right',
+      sortable: true,
+    },
+    { name: 'mode', label: 'Entered as', field: 'inputMode', align: 'left' },
+    {
+      name: 'durationMinutes',
+      label: 'Minutes',
+      field: 'durationMinutes',
+      align: 'right',
+      format: (value) => (value ? String(value) : '—'),
+      sortable: true,
+    },
+    {
+      name: 'sessionLabel',
+      label: 'Session',
+      field: 'sessionLabel',
+      align: 'left',
+      format: (v) => v || '',
+    },
+    { name: 'note', label: 'Note', field: 'note', align: 'left' },
+    { name: 'actions', label: '', field: 'id', align: 'right' },
+  ]
+  // A timed practice's entry is its time; a second column would say it twice.
+  return timed.value ? list.filter((column) => column.name !== 'durationMinutes') : list
+})
 
 function isMeter(entry) {
   return entry.inputMode === 'meter'
@@ -213,7 +231,7 @@ async function saveNote(entry, value) {
 
 function modeLabel(entry) {
   if (entry.inputMode === 'meter') return `counter ${formatCount(entry.meterReading)}`
-  return entry.kind === 'correction' ? 'correction' : 'count'
+  return entry.kind === 'correction' ? 'correction' : timed.value ? 'time' : 'count'
 }
 
 function openAdd() {
@@ -233,7 +251,12 @@ function openEdit(entry) {
 function confirmDelete(entry) {
   $q.dialog({
     title: 'Delete this entry?',
-    message: `${formatMediumDate(entry.practiceDate)} · ${formatCount(entry.count)} ${props.practice.unit}`,
+    message: [
+      formatMediumDate(entry.practiceDate),
+      [formatAmount(entry.count, props.practice), amountUnit(props.practice)]
+        .filter(Boolean)
+        .join(' '),
+    ].join(' · '),
     ok: { label: 'Delete', color: 'negative', unelevated: true, noCaps: true },
     cancel: { label: 'Keep', flat: true, noCaps: true },
   }).onOk(async () => {

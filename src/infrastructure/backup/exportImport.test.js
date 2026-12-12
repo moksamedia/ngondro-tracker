@@ -359,3 +359,22 @@ describe('CSV', () => {
     expect(csv).toContain('2025-01-06,216,216')
   })
 })
+
+describe('daily totals with timed practices', () => {
+  const counted = { id: 'c', name: 'Prostrations', kind: 'counted', unit: 'prostrations' }
+  const timed = { id: 't', name: 'Level 1', kind: 'timed', unit: 'minutes' }
+  const entry = (practiceId, count) => ({ practiceId, practiceDate: '2025-01-06', count })
+
+  /** 108 prostrations and 90 minutes add up to nothing meaningful. */
+  it('never adds minutes to counts', () => {
+    const csv = dailyTotalsToCsv([entry('c', 108), entry('t', 90)], [counted, timed])
+    const [header, row] = csv.split('\n')
+    expect(header).toBe('date,Prostrations,Level 1 (minutes),total (counts),total (minutes)')
+    expect(row).toBe('2025-01-06,108,90,108,90')
+  })
+
+  it('totals only minutes when every practice is timed', () => {
+    const csv = dailyTotalsToCsv([entry('t', 90)], [timed])
+    expect(csv).toBe('date,Level 1 (minutes),total (minutes)\n2025-01-06,90,90')
+  })
+})

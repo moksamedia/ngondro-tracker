@@ -10,6 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createHarness, mountPage, seedPractice } from './mountPage.js'
 import OverviewPage from '../pages/OverviewPage.vue'
+import PracticeDetailPage from '../pages/PracticeDetailPage.vue'
+import EntriesTable from '../components/EntriesTable.vue'
+import TodayPanel from '../components/TodayPanel.vue'
 import EntryDialog from '../components/EntryDialog.vue'
 import PracticeForm from '../components/PracticeForm.vue'
 import DurationInput from '../components/DurationInput.vue'
@@ -169,5 +172,131 @@ describe('setting up a timed practice', () => {
     const aimed = await seedPractice(harness.repos, { days: 0 })
     await harness.repos.goals.create({ practiceId: aimed.id, targetCount: 50000 })
     expect((await openForm(aimed)).form.vm.kindLocked).toBe(true)
+  })
+})
+
+describe('a timed practice on every screen', () => {
+  // 6,000 minutes is 100h; the bare figure would mean 6,000 hours to a reader.
+  const seedBusy = () =>
+    seedTimed({ days: 40, count: 90, openingBalance: 600, sortOrder: 0, startedOn: '2025-05-01' })
+
+  it('reads in hours and minutes on the detail page', async () => {
+    const practice = await seedBusy()
+    await harness.repos.goals.create({
+      practiceId: practice.id,
+      targetDate: '2025-12-31',
+      targetCount: 6000,
+    })
+    await harness.practiceStore.loadAll()
+    const wrapper = mountPage(PracticeDetailPage, harness, { id: practice.id })
+    await flushPromises()
+    const text = wrapper.text()
+
+    expect(text).toContain('of 100h')
+    expect(text).toContain('Target time')
+    expect(text).not.toContain('Target count')
+    expect(text).not.toContain('6,000')
+    // Opening balance of 600 minutes, a 90 minute average session.
+    expect(text).toContain('10h')
+    expect(text).toContain('1h 30m')
+    expect(text).not.toContain('minutes')
+    expect(text).not.toMatch(/\bcount\b/)
+    const heads = wrapper.findAll('th').map((th) => th.text())
+    expect(heads.some((head) => head.startsWith('Minutes'))).toBe(false)
+    expect(heads.some((head) => head.endsWith('Time'))).toBe(true)
+  })
+
+  it('reads in hours and minutes on the overview', async () => {
+    await seedBusy()
+    await harness.practiceStore.loadAll()
+    const text = mountPage(OverviewPage, harness).text()
+
+    expect(text).toContain('100h')
+    expect(text).not.toContain('6,000')
+    expect(text).not.toMatch(/\d,\d{3}\s*minutes/)
+  })
+
+  it('says what the daily pace is in time', async () => {
+    const practice = await seedBusy()
+    await harness.repos.goals.create({
+      practiceId: practice.id,
+      targetDate: '2025-12-31',
+      targetCount: 6000,
+    })
+    await harness.practiceStore.loadAll()
+    const wrapper = mountPage(TodayPanel, harness, {
+      projections: [...harness.practiceStore.projections.values()],
+      todayTotals: new Map([[practice.id, 90]]),
+    })
+    const text = wrapper.text()
+
+    expect(text).toContain('1h 30m')
+    expect(text).toMatch(/On the days you practise you would need \d+h|\d+m of level 1/)
+    expect(text).not.toMatch(/\b\d{1,3},\d{3}\b/)
+  })
+
+  it('keeps a correction negative when it is edited inline', async () => {
+    const practice = await seedTimed()
+    const entry = await harness.repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-06-10',
+      count: -90,
+      kind: 'correction',
+    })
+    await harness.practiceStore.loadAll()
+    const wrapper = mountPage(EntriesTable, harness, { practice, entries: [entry] })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('−1h 30m')
+    expect(wrapper.text()).toContain('correction')
+
+    const table = wrapper.findComponent(EntriesTable)
+    await table.vm.saveCount(entry, -150)
+    const saved = await harness.repos.entries.get(entry.id)
+    expect(saved).toMatchObject({ count: -150, kind: 'correction' })
+  })
+
+  it('edits a correction as its size, then signs it again', async () => {
+    const practice = await seedTimed()
+    const entry = await harness.repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-06-10',
+      count: -90,
+      kind: 'correction',
+    })
+    await harness.practiceStore.loadAll()
+    const wrapper = mountPage(EntriesTable, harness, { practice, entries: [entry] })
+    await flushPromises()
+
+    const cell = wrapper.findAll('td').find((td) => td.text().includes('−1h 30m'))
+    await cell.trigger('click')
+    await flushPromises()
+    const duration = wrapper.findComponent(DurationInput)
+    expect(duration.exists()).toBe(true)
+    expect(duration.findAll('input').map((input) => input.element.value)).toEqual(['1', '30'])
+
+    await duration.findAll('input')[0].setValue('2')
+    const save = wrapper.findAllComponents({ name: 'QBtn' }).find((item) => item.text() === 'Save')
+    await save.trigger('click')
+    await vi.waitFor(async () =>
+      expect((await harness.repos.entries.get(entry.id)).count).toBe(-150),
+    )
+  })
+
+  it('confirms a deletion in hours and minutes', async () => {
+    const practice = await seedTimed()
+    const entry = await harness.repos.entries.create({
+      practiceId: practice.id,
+      practiceDate: '2025-06-10',
+      count: 90,
+    })
+    await harness.practiceStore.loadAll()
+    const wrapper = mountPage(EntriesTable, harness, { practice, entries: [entry] })
+    await flushPromises()
+    wrapper.findComponent(EntriesTable).vm.confirmDelete(entry)
+    await flushPromises()
+    const message = document.body.textContent
+    expect(message).toContain('1h 30m')
+    expect(message).not.toContain('minutes')
   })
 })

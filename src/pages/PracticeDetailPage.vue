@@ -32,12 +32,16 @@
             </p>
 
             <div class="ng-figure ng-figure--xl q-mt-sm">
-              {{ formatCount(aggregates.displayTotal) }}
+              {{ formatAmount(aggregates.displayTotal, practice) }}
             </div>
-            <div class="ng-muted ng-detail__target">of {{ targetLabel }} {{ practice.unit }}</div>
+            <div class="ng-muted ng-detail__target">
+              of {{ targetLabel }} {{ amountUnit(practice) }}
+            </div>
 
             <div class="ng-detail__meta">
-              <span class="ng-faint"> {{ formatCount(aggregates.remaining) }} remaining </span>
+              <span class="ng-faint">
+                {{ formatAmount(aggregates.remaining, practice) }} remaining
+              </span>
               <span class="ng-faint">Started {{ formatMediumDate(aggregates.start) }}</span>
               <OnTrackChip :on-track="projection.onTrack" :pace="projection.pace" />
             </div>
@@ -145,7 +149,8 @@ import PracticeForm from '../components/PracticeForm.vue'
 import BurnUpChart from '../components/charts/BurnUpChart.vue'
 import DailyBarsChart from '../components/charts/DailyBarsChart.vue'
 import CalendarHeatmap from '../components/charts/CalendarHeatmap.vue'
-import { formatCount, formatMediumDate, formatPercent } from '../domain/formatting.js'
+import { formatMediumDate, formatPercent } from '../domain/formatting.js'
+import { amountUnit, formatAmount } from '../domain/amounts.js'
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -172,7 +177,9 @@ const percentLabel = computed(() =>
 )
 
 const targetLabel = computed(() =>
-  aggregates.value?.target === null ? 'no target' : formatCount(aggregates.value?.target),
+  aggregates.value?.target === null
+    ? 'no target'
+    : formatAmount(aggregates.value?.target, practice.value),
 )
 
 async function loadGoals() {
