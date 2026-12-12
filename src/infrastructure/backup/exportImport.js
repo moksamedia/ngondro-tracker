@@ -155,10 +155,13 @@ export async function planImport(db, snapshot) {
  * Written rows are marked dirty so they are sent to the server. What number
  * they carry decides how it receives them:
  *
- * - A backup row chosen over one held here keeps the number *this device* last
- *   saw for it, and takes the current time. The choice was made looking at that
- *   version, so it counts as an edit of it. That is how a restore undoes a
- *   deletion that had already synced.
+ * - A backup row that replaces one held here keeps the number *this device*
+ *   last saw for it, so it counts as an edit of that version. That is how a
+ *   restore undoes a deletion that had already synced.
+ * - It takes the current time only where somebody chose it over a row that was
+ *   ahead of it. One that is merely newer than the copy here keeps its own
+ *   time: this device may be behind, and an edit it has not pulled yet can be
+ *   later than the backup.
  * - A row new to this device drops the number saved in the backup, which says
  *   what some device once saw and nothing about what this one has.
  */
@@ -171,12 +174,12 @@ export async function applyImport(
   const now = nowInstant()
 
   const addRow = ({ imported }) => ({ ...imported, serverSeq: null, dirty: 1 })
-  const chooseRow = ({ imported, local }) => ({
+  const replaceRow = ({ imported, local }) => ({
     ...imported,
     serverSeq: local.serverSeq ?? null,
-    updatedAt: now,
     dirty: 1,
   })
+  const chooseRow = (item) => ({ ...replaceRow(item), updatedAt: now })
 
   return db.transaction('rw', db.practices, db.entries, db.goals, db.settings, async () => {
     // Planned again in here: a sync since the plan was shown may have changed
@@ -188,7 +191,7 @@ export async function applyImport(
       const inTable = (items) => items.filter((item) => item.table === table)
       const writes = [
         ...inTable(plan.added).map(addRow),
-        ...inTable(plan.updated).map(chooseRow),
+        ...inTable(plan.updated).map(replaceRow),
         ...inTable(overwritten).map(chooseRow),
       ]
       if (writes.length) await db[table].bulkPut(writes)

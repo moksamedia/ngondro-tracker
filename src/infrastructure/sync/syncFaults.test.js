@@ -251,6 +251,31 @@ describe('an entry restored from a backup', () => {
   })
 })
 
+describe('a backup imported on a device that is behind', () => {
+  /**
+   * The backup is newer than this device's copy but older than an edit it has
+   * not pulled. Nobody chose the backup over that edit, so the edit stands.
+   */
+  it('does not beat a later edit from the other device', async () => {
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
+    const entry = await addEntry(a, { count: 100 })
+    await settle()
+    await tick()
+    await b.repos.entries.update(entry.id, { count: 200 })
+    const backup = await exportSnapshot(b.db)
+    await tick()
+    await b.repos.entries.update(entry.id, { count: 300 })
+    await b.client.cycle()
+
+    expect((await applyImport(a.db, backup)).applied.updated).toBe(1)
+    await settle()
+
+    expect((await a.repos.entries.get(entry.id)).count).toBe(300)
+    expect((await b.repos.entries.get(entry.id)).count).toBe(300)
+    expect(await notice(a)).toMatchObject({ count: 1 })
+  })
+})
+
 describe('a device with a slow clock', () => {
   /** Nobody else touched the row, so there is nothing for a clock to settle. */
   it('keeps its edit, and the other device takes it', async () => {
