@@ -1,5 +1,14 @@
 # Accounts and sync on Supabase: plan
 
+> **Parked 2026-12-12.** Only Andrew will use the app for the next year or so,
+> so accounts are not needed yet. The work now follows `docs/SYNC_PLAN.md`,
+> which fixes and deploys the Cloudflare Worker already in this repo.
+>
+> Pick this plan up again if other people are to use the app. Two things will
+> have changed by then: the merge rules will exist and be tested in
+> `src/domain/merge.js`, to be carried into the SQL here; and the device-side
+> fixes in Stage 2, Part B will already be done.
+
 Written 2026-12-12 and revised the same day after a review; see "What the
 review changed". Nothing here is built yet.
 
