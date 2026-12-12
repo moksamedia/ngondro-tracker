@@ -306,9 +306,9 @@
             @click="confirmResync"
           />
           <p class="ng-settings__hint ng-settings__hint--wide">
-            After restoring this device from a backup, the restored rows still look already-sent, so
-            the server would never receive them. This marks every row unsent so they push again as
-            fresh writes. Safe at any time — it sends more than necessary, never less.
+            For when the server itself has been restored to an earlier time and is missing rows.
+            Press it on every device. Not needed after importing a backup here: those rows are sent
+            at the next sync.
           </p>
         </div>
 
@@ -643,24 +643,24 @@ async function toggleQr() {
 }
 
 /**
- * §8's restore step. Clearing `serverSeq` and `lastSyncedSeq` is what stops
- * restored rows being treated as already synced and skipped — without it a
- * restore is silently invisible to every other device.
+ * For a server restored to an earlier time, whose missing rows every device
+ * believes were sent. The store syncs first, and queues nothing if it cannot.
  */
 function confirmResync() {
   $q.dialog({
     title: 'Re-send everything?',
     message:
-      'Every practice, entry and target on this device will be marked unsent and pushed ' +
-      'again on the next sync. Nothing is deleted and nothing is overwritten — where the ' +
-      'server already holds a newer version of a row, that version still wins.',
+      'This device syncs first, then sends every practice, entry and target again. ' +
+      'Where the server already holds a newer version of a row, that version is kept.',
     ok: { label: 'Re-send', color: 'primary', unelevated: true, noCaps: true },
     cancel: { label: 'Cancel', flat: true, noCaps: true },
   }).onOk(async () => {
-    await syncStore.resetMarkers()
-    syncStore.requestSync('manual')
+    const queued = await syncStore.resetMarkers()
+    if (queued) syncStore.requestSync('manual')
     $q.notify({
-      message: `${syncStore.pending} rows queued to re-send.`,
+      message: queued
+        ? `${syncStore.pending} rows queued to re-send.`
+        : 'Nothing was queued: this device could not sync with the server first.',
       color: 'grey-9',
       textColor: 'white',
     })

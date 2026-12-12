@@ -296,9 +296,13 @@ Stages 1 and 2 followed the design above, with these differences.
 - **The restored-server check can miss.** If another device pushes the counter
   past this device's number first, it is no longer lower. "Re-send everything"
   on each device repairs it, so that step stays in the README.
-- **The hint under "Re-send everything" in Settings is out of date.** It says
-  restored rows are never sent otherwise; they now are. `SettingsPage.vue` was
-  off limits, so the wording still has to be changed.
+- **"Re-send everything" syncs first,** and queues nothing if the server cannot
+  be reached. Found in review: on a device that was behind, it deleted an entry
+  again that another device had restored, and undid an edit from a slow clock.
+- **A backup row takes the current time only where it was chosen** over a row
+  ahead of it. Found in review: stamping rows that were merely newer than the
+  copy here let an old backup beat a later edit not yet pulled. The number is
+  what rule 3 needs; the time is not.
 
 ## Known and accepted
 

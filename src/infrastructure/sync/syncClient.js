@@ -319,9 +319,11 @@ export function createSyncClient({ db, syncStateRepo, fetchImpl }) {
    * Mark every row unsent and start the pull again from zero.
    *
    * A row already unsent keeps its number unless told to `forget` it. The
-   * number is what lets a row restored from a backup replace its own deletion,
-   * and "Re-send everything" is what the restore instructions in Settings ask
-   * for next. Only a restored server makes every old number meaningless.
+   * number is what lets a row restored from a backup replace its own deletion.
+   * Only a restored server makes every old number meaningless.
+   *
+   * A clean row loses its number, so call this only on a device that has just
+   * pulled: the sync store's `resetMarkers` sees to that.
    */
   async function resetSyncMarkers({ forget = false } = {}) {
     await db.transaction('rw', db.practices, db.entries, db.goals, db.syncState, async () => {

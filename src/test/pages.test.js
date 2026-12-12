@@ -262,9 +262,9 @@ describe('SettingsPage', () => {
   })
 
   /**
-   * §8's restore step has to be reachable. Clearing the sync markers is what
-   * stops restored rows being treated as already synced and skipped — the
-   * capability existing in the store is no use if nothing can call it.
+   * A server restored to an earlier time is refilled from the devices, and the
+   * capability existing in the store is no use if nothing can call it. It is no
+   * longer part of importing a backup, and the hint has to say so.
    */
   it('offers the re-send control once a device is paired', async () => {
     await harness.repos.syncState.setMany({ token: 'a-token', enabled: true })
@@ -274,7 +274,25 @@ describe('SettingsPage', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(wrapper.text()).toContain('Re-send everything to the server')
-    expect(wrapper.text()).toContain('restored rows still look')
+    expect(wrapper.text()).toContain('Not needed after importing a backup here')
+  })
+
+  /** Nothing is marked unless the device could sync first, so it says so. */
+  it('says when nothing could be queued to re-send', async () => {
+    await harness.repos.syncState.setMany({ token: 'a-token', enabled: true })
+    await harness.syncStore.initialise()
+    vi.spyOn(harness.syncStore, 'resetMarkers').mockResolvedValue(false)
+    const requestSync = vi.spyOn(harness.syncStore, 'requestSync')
+    const wrapper = mountPage(SettingsPage, harness)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    const buttonNamed = (root, label) =>
+      [...root.querySelectorAll('button')].find((button) => button.textContent.trim() === label)
+    buttonNamed(wrapper.element, 'Re-send everything to the server').click()
+    await vi.waitFor(() => buttonNamed(document.body, 'Re-send').click())
+
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Nothing was queued'))
+    expect(requestSync).not.toHaveBeenCalled()
   })
 
   /** Settings renders every section, including the storage warning. */
