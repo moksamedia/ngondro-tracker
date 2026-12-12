@@ -12,6 +12,7 @@
           min="0"
           inputmode="decimal"
           label="Hours"
+          :autofocus="autofocus"
           :hint="hint"
           :aria-label="label ? `${label}, hours` : 'Hours'"
           @update:model-value="(value) => edit('hours', value)"
@@ -49,6 +50,7 @@ const props = defineProps({
   modelValue: { type: Number, default: null },
   label: { type: String, default: '' },
   hint: { type: String, default: undefined },
+  autofocus: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['update:modelValue'])

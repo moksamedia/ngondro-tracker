@@ -65,6 +65,21 @@ describe('sync fields', () => {
     const updated = await repos.practices.update(practice.id, { name: 'Changed' })
     expect(updated.createdAt).toBe(practice.createdAt)
   })
+
+  /**
+   * Amounts are bare numbers read by the practice's measure. A backup or a
+   * second device may hold some this one has never seen, so no check made here
+   * could say it is safe to change.
+   */
+  it('refuses to change how a practice is measured', async () => {
+    const practice = await repos.practices.create(practiceInput({ kind: 'counted' }))
+    await expect(repos.practices.update(practice.id, { kind: 'timed' })).rejects.toThrow('measured')
+    expect((await repos.practices.get(practice.id)).kind).toBe('counted')
+
+    // Saving the form sends the measure along unchanged, which is fine.
+    const renamed = await repos.practices.update(practice.id, { kind: 'counted', name: 'Refuge' })
+    expect(renamed.name).toBe('Refuge')
+  })
 })
 
 describe('tombstones', () => {

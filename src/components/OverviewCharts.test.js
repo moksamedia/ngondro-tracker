@@ -81,4 +81,11 @@ describe('OverviewCharts', () => {
     expect(wrapper.text()).toContain('No active practice is measured in counts')
     expect(heatmap().props('totals')).toEqual(totals.counts)
   })
+
+  /** Four retreat days are counted, but the level they belong to is hours. */
+  it('opens on time for a level measured in hours', () => {
+    const retreat = { id: 'r', name: 'Retreat days', kind: 'counted', targetCount: 4 }
+    expect(mountCharts([nectar, retreat]).drawn()).toEqual(['n'])
+    expect(mountCharts([prostrations, nectar, retreat]).drawn()).toEqual(['p', 'r'])
+  })
 })

@@ -176,6 +176,8 @@ function cycleTheme() {
 }
 
 .ng-swatch {
+  // A long name beside it would otherwise squeeze it to a sliver.
+  flex-shrink: 0;
   width: 11px;
   height: 11px;
   border-radius: 2px;

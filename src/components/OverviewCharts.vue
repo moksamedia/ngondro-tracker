@@ -52,7 +52,7 @@
 import { computed, ref } from 'vue'
 import CumulativeChart from './charts/CumulativeChart.vue'
 import CalendarHeatmap from './charts/CalendarHeatmap.vue'
-import { COUNTED, isTimed, TIMED } from '../domain/amounts.js'
+import { COUNTED, isTally, isTimed, TIMED } from '../domain/amounts.js'
 
 /**
  * The two panels that draw every practice together.
@@ -86,9 +86,11 @@ const kind = computed({
   get: () => {
     if (!mixed.value) return hasTimed.value ? TIMED : COUNTED
     if (chosen.value) return chosen.value
-    // Until something is chosen, whichever most of the active practices are.
-    const timed = props.projections.filter(({ practice }) => isTimed(practice)).length
-    return timed > props.projections.length / 2 ? TIMED : COUNTED
+    // Until something is chosen, whichever most of the active practices are. A
+    // tally of retreat days says nothing about how its level is measured.
+    const active = props.projections.filter(({ practice }) => !isTally(practice))
+    const timed = active.filter(({ practice }) => isTimed(practice)).length
+    return timed > active.length / 2 ? TIMED : COUNTED
   },
   set: (value) => {
     chosen.value = value

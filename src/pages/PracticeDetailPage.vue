@@ -101,7 +101,9 @@
       </div>
 
       <section class="ng-panel q-mt-lg">
+        <!-- Keyed: what is half-decided for one practice is not for the next. -->
         <GoalEditor
+          :key="practice.id"
           :projection="projection"
           :active-goal="activeGoal"
           :history="goalHistory"
@@ -222,10 +224,6 @@ function confirmDelete() {
   // The row's own gutter, which a heading's margin would otherwise replace.
   margin: 8px 0 0 8px;
   font-weight: 500;
-}
-
-.ng-detail__summary .ng-swatch {
-  flex-shrink: 0;
 }
 
 .ng-detail__desc {

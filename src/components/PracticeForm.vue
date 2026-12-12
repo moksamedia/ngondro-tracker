@@ -24,7 +24,7 @@
           @update:model-value="changeKind"
         />
         <div v-if="kindLocked" class="ng-faint ng-practice-form__locked">
-          Fixed now that something is recorded: a count cannot be reread as minutes.
+          Fixed when a practice is added. To measure it the other way, add a new practice.
         </div>
 
         <div v-if="!timed" class="row q-col-gutter-sm q-mt-sm">
@@ -185,13 +185,22 @@ const open = computed({
   set: (value) => emit('update:modelValue', value),
 })
 
+/** Where each measure starts before anything is typed. */
+const amountsFor = (kind) =>
+  kind === TIMED
+    ? { unit: TIMED_UNIT, targetCount: null, openingBalance: 0 }
+    : {
+        unit: 'repetitions',
+        // A number of repetitions, so it is only ever offered for a count.
+        targetCount: settingsStore.values.defaultTargetCount,
+        openingBalance: 0,
+      }
+
 const blank = () => ({
   name: '',
   description: '',
   kind: COUNTED,
-  unit: 'repetitions',
-  targetCount: settingsStore.values.defaultTargetCount,
-  openingBalance: 0,
+  ...amountsFor(COUNTED),
   startedOn: null,
   status: 'active',
   color: nextColor(practiceStore.practices.map((practice) => practice.color)),
@@ -201,34 +210,24 @@ const form = ref(blank())
 
 const timed = computed(() => isTimed(form.value))
 
-/**
- * Amounts are bare numbers, so switching the measure of a practice that has
- * any would turn 108 prostrations into 108 minutes. Read from the saved
- * practice, not the form: clearing a field must not unlock it.
- */
-const kindLocked = computed(() => {
-  const saved = props.practice
-  if (!saved) return false
-  return (
-    Boolean(saved.openingBalance) ||
-    practiceStore.activeGoalByPractice.has(saved.id) ||
-    (practiceStore.entriesByPractice.get(saved.id) || []).length > 0
-  )
-})
+/** Fixed once the practice exists; `practices.update` says why. */
+const kindLocked = computed(() => Boolean(props.practice))
+
+/** What was typed under the measure not showing, to give back on return. */
+let setAside = {}
 
 function changeKind(kind) {
   if (kind === form.value.kind) return
-  form.value.kind = kind
-  form.value.unit = kind === TIMED ? TIMED_UNIT : 'repetitions'
-  // The default target is a number of repetitions and means nothing as time.
-  form.value.targetCount = kind === TIMED ? null : settingsStore.values.defaultTargetCount
-  form.value.openingBalance = 0
+  const { unit, targetCount, openingBalance } = form.value
+  setAside[form.value.kind] = { unit, targetCount, openingBalance }
+  Object.assign(form.value, { kind, ...(setAside[kind] || amountsFor(kind)) })
 }
 
 watch(
   () => [props.modelValue, props.practice],
   () => {
     if (!props.modelValue) return
+    setAside = {}
     form.value = props.practice ? { ...props.practice } : blank()
   },
   { immediate: true },

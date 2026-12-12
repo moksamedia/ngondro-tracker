@@ -8,7 +8,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { createHarness, mountPage, seedPractice } from './mountPage.js'
+import { ChartStub, createHarness, mountPage, seedPractice } from './mountPage.js'
 import OverviewPage from '../pages/OverviewPage.vue'
 import PracticeDetailPage from '../pages/PracticeDetailPage.vue'
 import EntriesTable from '../components/EntriesTable.vue'
@@ -158,20 +158,33 @@ describe('setting up a timed practice', () => {
     })
   })
 
-  it('keeps the measure fixed once anything is recorded', async () => {
+  it('offers the measure for a new practice and fixes it after that', async () => {
+    const isDisabled = (wrapper) => button(wrapper, 'Time').props('disable')
+    expect(isDisabled((await openForm()).wrapper)).toBe(false)
+
     const unused = await seedPractice(harness.repos, { days: 0 })
-    expect((await openForm(unused)).form.vm.kindLocked).toBe(false)
+    expect(isDisabled((await openForm(unused)).wrapper)).toBe(true)
+    expect(document.body.textContent).toContain('add a new practice')
+  })
 
-    const logged = await seedPractice(harness.repos, { days: 1 })
-    expect((await openForm(logged)).form.vm.kindLocked).toBe(true)
+  /** Looking at the other measure must not cost what was typed in this one. */
+  it('gives each measure back as it was left', async () => {
+    const { wrapper, form } = await openForm()
+    Object.assign(form.vm.form, { unit: 'mantras', targetCount: 27777, openingBalance: 500 })
 
-    const opened = await seedPractice(harness.repos, { days: 0, openingBalance: 40000 })
-    expect((await openForm(opened)).form.vm.kindLocked).toBe(true)
+    await button(wrapper, 'Time').trigger('click')
+    expect(form.vm.form).toMatchObject({ unit: 'minutes', targetCount: null, openingBalance: 0 })
+    form.vm.form.targetCount = 3000
 
-    // A goal holds a target of its own, in the practice's old measure.
-    const aimed = await seedPractice(harness.repos, { days: 0 })
-    await harness.repos.goals.create({ practiceId: aimed.id, targetCount: 50000 })
-    expect((await openForm(aimed)).form.vm.kindLocked).toBe(true)
+    await button(wrapper, 'Count').trigger('click')
+    expect(form.vm.form).toMatchObject({
+      unit: 'mantras',
+      targetCount: 27777,
+      openingBalance: 500,
+    })
+
+    await button(wrapper, 'Time').trigger('click')
+    expect(form.vm.form.targetCount).toBe(3000)
   })
 })
 
@@ -204,6 +217,53 @@ describe('a timed practice on every screen', () => {
     const heads = wrapper.findAll('th').map((th) => th.text())
     expect(heads.some((head) => head.startsWith('Minutes'))).toBe(false)
     expect(heads.some((head) => head.endsWith('Time'))).toBe(true)
+  })
+
+  it('gives every statistic that is an amount in time', async () => {
+    const practice = await seedBusy()
+    await harness.practiceStore.loadAll()
+    const wrapper = mountPage(PracticeDetailPage, harness, { id: practice.id })
+    await flushPromises()
+
+    const stats = Object.fromEntries(
+      wrapper
+        .findAll('.ng-stats__item')
+        .map((item) => [item.find('dt').text(), item.find('dd').text()]),
+    )
+    for (const label of [
+      'Recent pace',
+      'Last 30 days',
+      'Since you started',
+      'Per active day',
+      'Best day',
+      'Average session',
+      'Opening balance',
+    ]) {
+      expect(stats[label], label).toMatch(/\d[hm](\/day)?$/)
+    }
+  })
+
+  it('tells every chart on the detail page that it is drawing time', async () => {
+    const practice = await seedBusy()
+    await harness.practiceStore.loadAll()
+    const wrapper = mountPage(PracticeDetailPage, harness, { id: practice.id })
+    await flushPromises()
+
+    const charts = wrapper.findAllComponents(ChartStub)
+    const bars = charts.find((chart) => chart.props('series'))
+    const heatmap = charts.find((chart) => chart.props('totals'))
+    expect(bars.props('kind')).toBe('timed')
+    expect(heatmap.props('kind')).toBe('timed')
+  })
+
+  it('keeps minutes out of the counts across every practice', async () => {
+    await seedPractice(harness.repos, { days: 1, count: 300 })
+    await seedTimed({ days: 1, count: 45 })
+    await harness.practiceStore.loadAll()
+
+    const { counts, minutes } = harness.practiceStore.combinedDailyTotals
+    expect([...counts]).toEqual([['2025-05-01', 300]])
+    expect([...minutes]).toEqual([['2025-05-01', 45]])
   })
 
   it('reads in hours and minutes on the overview', async () => {

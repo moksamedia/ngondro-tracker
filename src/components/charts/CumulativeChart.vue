@@ -118,6 +118,8 @@ const option = computed(() => {
       },
     },
     legend: {
+      // One line, paged when the names outgrow it, so it stays off the dates.
+      type: 'scroll',
       bottom: 0,
       icon: 'roundRect',
       itemWidth: 10,

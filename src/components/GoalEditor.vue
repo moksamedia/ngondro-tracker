@@ -41,8 +41,9 @@
             <span>{{ formatDuration(maxDays) }}</span>
           </div>
 
+          <!-- Hours and minutes are two fields, too wide to share a line with the date. -->
           <div class="row q-col-gutter-sm q-mt-md">
-            <div class="col">
+            <div :class="timed ? 'col-12' : 'col'">
               <q-input
                 v-model="candidateDateInput"
                 outlined
@@ -51,7 +52,7 @@
                 label="Or pick a date"
               />
             </div>
-            <div class="col-auto">
+            <div :class="timed ? 'col-12' : 'col-auto'">
               <DurationInput v-if="timed" v-model="candidateTarget" label="Target time" />
               <q-input
                 v-else
@@ -207,7 +208,7 @@ watch(defaultDays, (value) => {
 watch(
   () => aggregates.value.target,
   (value) => {
-    if (candidateTarget.value === null) candidateTarget.value = value
+    candidateTarget.value = value
   },
 )
 

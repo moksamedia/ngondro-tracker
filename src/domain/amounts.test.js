@@ -65,6 +65,15 @@ describe('formatAmountRate', () => {
     expect(formatAmountRate(42.9, timed)).toBe('43m')
   })
 
+  /** Three retreat days in a year is not none a day. */
+  it('says less than one rather than rounding down to nothing', () => {
+    expect(formatAmountRate(3 / 365, counted)).toBe('<1')
+    expect(formatAmountRate(0.3, timed)).toBe('<1m')
+    expect(formatAmountRate(0.6, counted)).toBe('1')
+    expect(formatAmountRate(0, counted)).toBe('0')
+    expect(formatAmountRate(0, timed)).toBe('0m')
+  })
+
   /** "0m" would say no practice was done; nothing is known yet. */
   it('shows a missing rate as a dash for both', () => {
     expect(formatAmountRate(null, counted)).toBe('—')

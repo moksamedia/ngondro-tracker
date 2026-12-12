@@ -77,9 +77,17 @@ export function createPracticesRepo(db) {
     return record
   }
 
+  /**
+   * `kind` is fixed at creation. Every amount is a bare number read by it, and
+   * a backup or another device may hold amounts this one has never seen, so
+   * there is no moment at which changing it is known to be safe.
+   */
   async function update(id, changes) {
     const record = await db.practices.get(id)
     if (!record) throw new Error(`Practice ${id} not found`)
+    if ('kind' in changes && changes.kind !== (record.kind || 'counted')) {
+      throw new Error(`How practice ${id} is measured cannot be changed`)
+    }
     const next = stampUpdate(record, changes)
     await db.practices.put(next)
     return next

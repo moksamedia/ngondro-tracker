@@ -1,7 +1,7 @@
 # Path of Liberation homework, tracked by hours: plan
 
-Written 2026-12-12. **All three stages are built and merged.** Next: the review
-at the end of this file, by a fresh session.
+Written 2026-12-12. **Finished the same day.** All three stages are built, merged
+and reviewed, and the review's findings are fixed; see "What the review changed".
 
 **Goal.** Log practice time against an hours target, and set up the homework
 for any level of Tergar's Path of Liberation in one step.
@@ -62,8 +62,11 @@ hold all of it. `PROMPT.md` reserved a separate `targetMinutes` for this. It
 stays unused: goals only have `targetCount`, so a second target field would make
 every reader choose between two.
 
-**Changing a practice between count and time is blocked once it has entries, an
-opening balance or a goal.** 108 prostrations must not become 108 minutes.
+**How a practice is measured is fixed when it is added.** 108 prostrations must
+not become 108 minutes. It was first blocked only once there were entries, but a
+backup or a second device can hold entries this one has never seen. A practice
+added with the wrong measure is deleted and added again. `practices.update`
+refuses the change, so no screen has to remember to.
 
 ### One module decides how an amount looks
 
@@ -250,6 +253,23 @@ A fresh session gets this file and the diff, not the authors' reasoning. Ask it
 for any place hours and minutes are confused, any total that mixes kinds, any
 counted practice whose display changed, and any figure that differs from the
 homework table.
+
+## What the review changed
+
+- The goal editor kept the last practice's target when you moved to another, so
+  27,777 prostrations could be saved as 462h 57m. It now starts afresh for each.
+- The measure is fixed at creation, as above. Restoring an old backup could
+  otherwise turn 10 hours into 600 prostrations.
+- Emptying an amount in the entries table no longer saves it as nothing done,
+  and Enter saves a time there.
+- The overview opens on time for a level measured in hours. A small counter such
+  as retreat days is left out of that choice.
+- A pace that rounds to nothing reads `<1`, not `0`.
+- Switching a new practice between count and time gives back what was typed.
+- The overview's legend stays on one line.
+- Entries whose practice was deleted elsewhere are left off the overview.
+- The review broke the code 18 ways and the tests missed 15. Those areas now have
+  tests, each proved by breaking the code it covers.
 
 ## Left out
 

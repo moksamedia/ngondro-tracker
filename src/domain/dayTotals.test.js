@@ -52,8 +52,12 @@ describe('combinedDailyTotals', () => {
     expect(counts.size).toBe(0)
   })
 
-  it('treats an entry whose practice is unknown as a count', () => {
-    const { counts } = combinedDailyTotals([entry('gone', '2025-06-01', 10)], practices)
-    expect(counts.get('2025-06-01')).toBe(10)
+  /**
+   * Another device can log to a practice this one has deleted. Its measure went
+   * with it, so there is no saying what 45 of it was.
+   */
+  it('leaves out an entry whose practice is gone', () => {
+    const { counts, minutes } = combinedDailyTotals([entry('gone', '2025-06-01', 45)], practices)
+    expect(counts.size + minutes.size).toBe(0)
   })
 })

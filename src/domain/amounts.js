@@ -40,8 +40,12 @@ export function formatAmount(value, practice, options) {
   return isTimed(practice) ? formatMinutes(value, options) : formatCount(value, options)
 }
 
-/** A missing rate is an em dash, not a zero — see `formatRate`. */
+/**
+ * A missing rate is an em dash, not a zero — see `formatRate`. Nor is a small
+ * one: three retreat days left in a year is not none a day.
+ */
 export function formatAmountRate(value, practice) {
+  if (value > 0 && Math.round(value) === 0) return isTimed(practice) ? '<1m' : '<1'
   const text = formatRate(value, { decimals: 0 })
   return isTimed(practice) && text !== '—' ? formatMinutes(value) : text
 }
@@ -60,8 +64,13 @@ export function amountUnit(practice) {
 const COUNT_STEPS = Object.freeze([10, 100, 500])
 const MINUTE_STEPS = Object.freeze([15, 30, 60])
 
-/** Targets this small are ticked off one at a time: days of retreat, say. */
 const SMALL_TARGET = 100
+
+/** A count small enough to be ticked off one at a time: days of retreat, say. */
+export function isTally(practice) {
+  const target = Number(practice?.targetCount) || 0
+  return !isTimed(practice) && target > 0 && target <= SMALL_TARGET
+}
 
 export function quickAddOptions(practice = null) {
   return quickAddSteps(practice).map((count) => ({
@@ -74,6 +83,5 @@ export function quickAddOptions(practice = null) {
 
 function quickAddSteps(practice) {
   if (isTimed(practice)) return MINUTE_STEPS
-  const target = Number(practice?.targetCount) || 0
-  return target > 0 && target <= SMALL_TARGET ? [1] : COUNT_STEPS
+  return isTally(practice) ? [1] : COUNT_STEPS
 }

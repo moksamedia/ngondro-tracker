@@ -53,6 +53,7 @@
             buttons
             label-set="Save"
             label-cancel="Cancel"
+            :validate="isAmount"
             :title="`${formatMediumDate(cell.row.practiceDate)}${amountUnit(practice) ? ` — ${amountUnit(practice)}` : ''}`"
             @save="(value) => saveCount(cell.row, value)"
           >
@@ -60,10 +61,12 @@
                  sign, so a correction is edited as its size and keeps its sign. -->
             <DurationInput
               v-if="timed"
-              :model-value="Math.abs(scope.value)"
+              autofocus
+              :model-value="scope.value === null ? null : Math.abs(scope.value)"
               @update:model-value="
-                (minutes) => (scope.value = (cell.row.count < 0 ? -1 : 1) * (minutes ?? 0))
+                (minutes) => (scope.value = minutes && (cell.row.count < 0 ? -minutes : minutes))
               "
+              @keyup.enter="scope.set"
             />
             <q-input
               v-else
@@ -74,6 +77,9 @@
               autofocus
               @keyup.enter="scope.set"
             />
+            <div v-if="!isAmount(scope.value)" class="ng-faint ng-entries__mode">
+              Enter an amount, or delete the entry instead.
+            </div>
           </q-popup-edit>
         </q-td>
       </template>
@@ -208,13 +214,18 @@ function isMeter(entry) {
   return entry.inputMode === 'meter'
 }
 
+/** Nought is not an edit: emptying the field must not erase what was logged. */
+function isAmount(value) {
+  return Math.round(Number(value) || 0) !== 0
+}
+
 /**
  * Inline edits go through the same store action as the dialog, so a corrected
  * count is stamped, marked dirty and replicated exactly like any other write.
  */
 async function saveCount(entry, value) {
   const count = Math.round(Number(value))
-  if (!Number.isFinite(count) || count === entry.count) return
+  if (!isAmount(count) || count === entry.count) return
   await practiceStore.updateEntry(entry.id, {
     count,
     inputValue: count,

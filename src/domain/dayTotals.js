@@ -17,7 +17,10 @@ export function combinedDailyTotals(entries, practiceById) {
   const minutes = new Map()
 
   for (const entry of entries) {
-    if (isTimed(practiceById.get(entry.practiceId))) {
+    const practice = practiceById.get(entry.practiceId)
+    // Logged elsewhere to a practice deleted here. How it was measured went too.
+    if (!practice) continue
+    if (isTimed(practice)) {
       add(minutes, entry.practiceDate, entry.count)
       continue
     }
