@@ -28,14 +28,11 @@ can wait for the stage named.
 | #   | Question                                                         | Default                                                                                                                                                |
 | --- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | Who can have an account?                                         | Invite only. Sign-up stays off; it is one switch for both apps. (The OCR code says it is off; confirm in the dashboard.)                               |
-| 2   | How do people sign in?                                           | A code sent by email, no password. A link would open in Safari, not in the installed app, and sign in the wrong one.                                   |
+| 2   | How do people sign in?                                           | **Decided 2026-12-12:** email and password, with a code sent by email as the second option. See "Signing in".                                          |
 | 3   | May OCR tool users sign in to the tracker with the same account? | Yes. Each person sees only their own data.                                                                                                             |
 | 4   | Where is the app hosted? (Stage 6)                               | Vercel, where the OCR tool already is. Pick an address to keep: browser data and installed apps belong to the address.                                 |
 | 5   | Which settings sync? (Stage 5)                                   | Day-start hour, default target, week start, time zone, rest-day allowance and the two estimate settings. Theme and backup settings stay on the device. |
 | 6   | Sender name on sign-in emails (Stage 3)                          | Something neutral. Both apps share one sender, documented as `Tibetan OCR Translation`.                                                                |
-
-**Open on decision 2:** Andrew raised password sign-in with the emailed code as
-a second option. Not settled; the plan still describes the code alone.
 
 ## What sharing the project means
 
@@ -179,6 +176,30 @@ insert and update, and execute on the two functions; no delete; `anon` and
 - **Being offline is not being signed out.** Show the stored owner's email even
   when the session cannot be refreshed, and never clear data because of it.
 
+### Signing in
+
+Password first; an emailed 6-digit code as the second option.
+
+- **The code is also how a password gets set or replaced.** Sign in with a code,
+  then choose a password in Settings. The app never sends a link: a link opens
+  in the browser, not in the installed app, and would sign in the wrong one. So
+  there is no set-password page and no reset link to build.
+- **A new person's first sign-in is by code.** Andrew creates the account in the
+  dashboard; the person then sets their own password. Nobody is sent one.
+- **The password belongs to the account, not to the tracker.** An OCR tool user
+  signs in here with the password they already have, and a password changed
+  here changes it there. The Settings screen says so.
+- **Changing a password** asks for the current one, as the OCR tool does. Someone
+  who signed in by code within the last ten minutes may set one without it,
+  which covers both the first password and a forgotten one.
+- **At least 8 characters,** checked in the app to match the OCR tool. The
+  project's own minimum may be lower; see Stage 3.
+- **The form gives nothing away.** A wrong password and an unknown address get
+  the same message, and asking for a code always says "if that address has an
+  account, a code is on its way".
+- Password sign-in sends no email, so it does not count against the hourly
+  limit the two apps share.
+
 ### What the review changed
 
 All seven were confirmed on 2026-12-12 by running two simulated devices against
@@ -204,7 +225,8 @@ the current Worker. Each becomes a test in the stage named.
 | `src/stores/auth-store.js`                     | new                     | Who is signed in, and the sign-in steps                                                 |
 | `src/domain/ownership.js`                      | new                     | The sign-in table above, as a pure function                                             |
 | `src/components/settings/SyncSection.vue`      | new                     | Sync status, moved out of `SettingsPage.vue`                                            |
-| `src/components/account/SignInPanel.vue`       | new                     | Email, then code                                                                        |
+| `src/components/account/SignInPanel.vue`       | new                     | Email and password, or email and code                                                   |
+| `src/components/account/PasswordForm.vue`      | new                     | Set or change the password, in Settings                                                 |
 | `src/components/account/FirstSyncDialog.vue`   | new                     | Combine, replace or cancel                                                              |
 | `src/infrastructure/db/meterChain.js`          | new                     | Recalculates counter-reading counts; used by the repository, sync and import            |
 | `src/infrastructure/sync/syncClient.js`        | 282                     | Transport, batches, owner check, per-row `seq`                                          |
@@ -296,7 +318,9 @@ Two parts, committed separately.
    endless loop.
 5. Record refused rows in `lastSyncError`. A cycle that leaves rows behind must
    not report success.
-6. Add the owner stamp and the sign-in table.
+6. Add the owner stamp and the sign-in table. `authClient.js` covers password
+   sign-in, requesting and checking a code, setting a password, and signing
+   out; `auth-store.js` records when the last code sign-in happened.
 7. If the server's counter is lower than this device's, the server was restored
    from a backup: mark every row unsent, clear every row's `seq`, and start
    again from zero.
@@ -359,6 +383,8 @@ Read that repo's `CLAUDE.md`, `supabase/CLAUDE.md` and
 
 - Data API settings: **add** `ngondro` to the exposed schemas, keeping the ones
   already there.
+- Password rules (Authentication → Providers → Email): confirm the minimum
+  length is 8 or more. The setting covers both apps.
 - Email template for magic links: show the code (`{{ .Token }}`) to tracker
   users. Try a condition on `{{ .RedirectTo }}` so OCR emails stay as they are;
   that needs the tracker's address in the allowed redirect list. Send a test
@@ -377,22 +403,28 @@ syncs.
 ### Stage 4: screens
 
 **Files:** `SettingsPage.vue`, `SyncSection.vue`, `SignInPanel.vue`,
-`FirstSyncDialog.vue`, `FirstRunPanel.vue`, `MainLayout.vue`, and tests.
+`PasswordForm.vue`, `FirstSyncDialog.vue`, `FirstRunPanel.vue`,
+`MainLayout.vue`, and tests.
 
 1. Move the sync section out of `SettingsPage.vue` with no other change. Commit.
-2. Replace the address, token and QR code with the account and sign-in.
-3. Build the first-sync dialog from the sign-in table.
-4. Offer "Sign in" on the first-run screen, above the presets.
+2. Replace the address, token and QR code with the account and sign-in, as
+   described under "Signing in". Mark the fields `username`,
+   `current-password`, `new-password` and `one-time-code` so password
+   managers and phone keyboards fill them.
+3. Add the password form to the account section of Settings.
+4. Build the first-sync dialog from the sign-in table.
+5. Offer "Sign in" on the first-run screen, above the presets.
 
-Sign in with `shouldCreateUser: false`. Show the same message whether or not the
-address has an account, as the OCR tool's `Login.vue` does. Say plainly on the
-panel that practice data is stored on the server and that its administrator can
-technically read it.
+Ask for a code with `shouldCreateUser: false`, so a code can never create an
+account. Say plainly on the panel that practice data is stored on the server
+and that its administrator can technically read it.
 
 **Copy:** the page tests in `src/test/pages.test.js`.
 
-**Done when:** each path in the sign-in table can be completed on screen, signing
-out offers both choices, and each new component has a test.
+**Done when:** each path in the sign-in table can be completed on screen after
+signing in either way; a person who signed in by code can set a password and
+then sign in with it; signing out offers both choices; and each new component
+has a test.
 
 ### Stage 5: settings sync
 
