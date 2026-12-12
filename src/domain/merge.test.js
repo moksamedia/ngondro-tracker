@@ -220,17 +220,66 @@ describe('clampUpdatedAt', () => {
 })
 
 describe('resolvePush', () => {
-  /** A row the server has never seen is accepted. */
+  const COLUMNS = ['id', 'practiceId', 'count', 'inputMode', 'updatedAt', 'deletedAt']
+  const resolve = (stored, incoming) => resolvePush(stored, incoming, COLUMNS)
+
+  /** Rule 1: a row the server has never seen is accepted. */
   it('accepts an unseen row', () => {
     const incoming = row()
-    expect(resolvePush(null, incoming)).toEqual({ outcome: 'accept', record: incoming })
+    expect(resolve(null, incoming)).toEqual({ outcome: 'accept', record: incoming })
   })
 
-  /** A newer incoming row supersedes the stored one. */
-  it('accepts a newer incoming row', () => {
-    const stored = row({ updatedAt: '2025-06-01T00:00:00.000Z' })
-    const incoming = row({ updatedAt: '2025-06-05T00:00:00.000Z' })
-    expect(resolvePush(stored, incoming).outcome).toBe('accept')
+  /**
+   * Rule 2: the same row arriving again is a retry after a lost response, or a
+   * deliberate re-send. Nobody changed anything, so it is not a conflict.
+   */
+  it('reports an identical row as unchanged, whatever number it carries', () => {
+    const stored = row({ serverSeq: 7 })
+    expect(resolve(stored, row({ serverSeq: null })).outcome).toBe('unchanged')
+    expect(resolve(stored, row({ serverSeq: 3 })).outcome).toBe('unchanged')
+    expect(resolve(stored, row({ serverSeq: null })).record.serverSeq).toBe(7)
+  })
+
+  /**
+   * A clicker entry's count is worked out on each device, so two copies of one
+   * entry can rightly hold different counts. That is not a difference.
+   */
+  it('ignores the calculated count of a clicker entry, and only that', () => {
+    const stored = row({ inputMode: 'meter', count: 100, serverSeq: 7 })
+    expect(resolve(stored, row({ inputMode: 'meter', count: 50 })).outcome).toBe('unchanged')
+    expect(resolve(stored, row({ inputMode: 'count', count: 50 })).outcome).toBe('conflict')
+    const typed = row({ inputMode: 'count', count: 100, serverSeq: 7 })
+    expect(resolve(typed, row({ inputMode: 'count', count: 50 })).outcome).toBe('conflict')
+  })
+
+  /**
+   * Rule 3: no other device has changed the row since the sender last saw it,
+   * so there is nothing to arbitrate and the sender's clock does not matter.
+   */
+  it('accepts an edit based on the stored version even when its clock is slow', () => {
+    const stored = row({ updatedAt: '2025-06-10T00:00:00.000Z', serverSeq: 7 })
+    const incoming = row({ updatedAt: '2025-06-09T00:00:00.000Z', count: 300, serverSeq: 7 })
+    expect(resolve(stored, incoming)).toEqual({ outcome: 'accept', record: incoming })
+  })
+
+  /** Rule 3 again: a restore made after seeing the deletion undoes it. */
+  it('accepts a live row over the deletion its sender had seen', () => {
+    const stored = row({ deletedAt: '2025-06-01T00:00:00.000Z', serverSeq: 7 })
+    expect(resolve(stored, row({ serverSeq: 7 })).outcome).toBe('accept')
+  })
+
+  /** Two rows that have never been numbered have not been seen by anyone. */
+  it('does not treat a missing number as a match', () => {
+    const stored = row({ updatedAt: '2025-06-10T00:00:00.000Z', serverSeq: null })
+    const incoming = row({ updatedAt: '2025-06-01T00:00:00.000Z', count: 1, serverSeq: null })
+    expect(resolve(stored, incoming).outcome).toBe('conflict')
+  })
+
+  /** Rule 4: changed separately on two devices, so the later edit wins. */
+  it('accepts a newer row changed separately', () => {
+    const stored = row({ updatedAt: '2025-06-01T00:00:00.000Z', serverSeq: 7 })
+    const incoming = row({ updatedAt: '2025-06-05T00:00:00.000Z', serverSeq: 3 })
+    expect(resolve(stored, incoming).outcome).toBe('accept')
   })
 
   /**
@@ -238,20 +287,29 @@ describe('resolvePush', () => {
    * client can overwrite locally and stop retrying rather than looping.
    */
   it('rejects a stale row and returns the server version', () => {
-    const stored = row({ updatedAt: '2025-06-10T00:00:00.000Z', count: 999 })
-    const incoming = row({ updatedAt: '2025-06-01T00:00:00.000Z', count: 108 })
-    const result = resolvePush(stored, incoming)
+    const stored = row({ updatedAt: '2025-06-10T00:00:00.000Z', count: 999, serverSeq: 7 })
+    const incoming = row({ updatedAt: '2025-06-01T00:00:00.000Z', count: 108, serverSeq: 3 })
+    const result = resolve(stored, incoming)
     expect(result.outcome).toBe('conflict')
     expect(result.record.count).toBe(999)
   })
 
-  /** The server applies the same delete-wins rule the client does. */
-  it('rejects an edit that would resurrect a deleted row', () => {
-    const stored = row({
+  /** A tie keeps what is stored, so which device syncs first does not matter twice. */
+  it('keeps the stored row on a tie', () => {
+    const stored = row({ count: 1, serverSeq: 7 })
+    expect(resolve(stored, row({ count: 2, serverSeq: 3 })).outcome).toBe('conflict')
+  })
+
+  /** Between separate changes a delete beats a later edit, both ways round. */
+  it('lets a delete beat a later edit when the two were separate', () => {
+    const live = { updatedAt: '2025-06-10T00:00:00.000Z' }
+    const deleted = {
       updatedAt: '2025-06-01T00:00:00.000Z',
       deletedAt: '2025-06-01T00:00:00.000Z',
-    })
-    const incoming = row({ updatedAt: '2025-06-10T00:00:00.000Z' })
-    expect(resolvePush(stored, incoming).outcome).toBe('conflict')
+    }
+    const edit = resolve(row({ ...deleted, serverSeq: 7 }), row({ ...live, serverSeq: 3 }))
+    expect(edit.outcome).toBe('conflict')
+    const removal = resolve(row({ ...live, serverSeq: 7 }), row({ ...deleted, serverSeq: 3 }))
+    expect(removal.outcome).toBe('accept')
   })
 })

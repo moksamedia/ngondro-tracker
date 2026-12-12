@@ -118,15 +118,45 @@ export function clampIncoming(rows, serverNow = new Date(), maxSkewMs = DEFAULT_
 }
 
 /**
- * Server-side push resolution for one row.
- *
- * Returns `accept` when the incoming row wins, or `conflict` with the server's
- * version attached so the client can overwrite locally and stop retrying.
+ * A clicker entry stores its reading; its `count` is worked out on each device
+ * from the reading before it. Two copies that differ only there are the same
+ * row, and calling them different would report a conflict nobody caused.
  */
-export function resolvePush(stored, incoming) {
+function isCalculated(column, stored, incoming) {
+  return column === 'count' && stored.inputMode === 'meter' && incoming.inputMode === 'meter'
+}
+
+/** Whether two rows agree in every synced column that is not calculated. */
+export function isSameRow(stored, incoming, columns) {
+  return columns.every(
+    (column) => stored[column] === incoming[column] || isCalculated(column, stored, incoming),
+  )
+}
+
+/**
+ * Server-side push resolution for one row. The first rule that fits applies:
+ *
+ *   1. nothing stored                      -> accept
+ *   2. same as the stored row              -> unchanged   // a retry, a re-send
+ *   3. sender last saw the stored version  -> accept      // no clocks compared
+ *   4. changed separately on two devices   -> mergeRecord decides
+ *
+ * Both rows carry `serverSeq`: the stored row's own number, and the number the
+ * sender last saw for it, or null if it has never had one. Rule 3 is what lets
+ * an edit from a device with a slow clock through, and a restored row replace
+ * its own tombstone: in both cases no other device has touched the row since.
+ *
+ * `conflict` carries the server's version so the client can overwrite locally
+ * and stop retrying.
+ */
+export function resolvePush(stored, incoming, columns) {
   if (!stored) return { outcome: 'accept', record: incoming }
-  const winner = mergeRecord(stored, incoming)
-  return winner === incoming
+  if (isSameRow(stored, incoming, columns)) return { outcome: 'unchanged', record: stored }
+
+  const base = incoming.serverSeq ?? null
+  if (base !== null && base === stored.serverSeq) return { outcome: 'accept', record: incoming }
+
+  return mergeRecord(stored, incoming) === incoming
     ? { outcome: 'accept', record: incoming }
     : { outcome: 'conflict', record: stored }
 }
