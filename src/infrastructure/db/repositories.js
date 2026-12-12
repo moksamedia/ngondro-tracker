@@ -11,7 +11,8 @@
  * up independent instances.
  */
 
-import { applyMeterChain, orderEntriesChronologically } from '../../domain/counting.js'
+import { orderEntriesChronologically } from '../../domain/counting.js'
+import { recalculateMeterCounts } from './meterChain.js'
 import { isLive, live, nowInstant, stampNew, stampTombstone, stampUpdate } from './record.js'
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -172,51 +173,36 @@ export function createEntriesRepo(db) {
       sessionLabel: null,
       ...input,
     })
-    await db.entries.put(record)
-    await reconcileMeterChain(record.practiceId)
-    return (await db.entries.get(record.id)) || record
+    return write(record)
   }
 
   async function update(id, changes) {
-    const record = await db.entries.get(id)
-    if (!record) throw new Error(`Entry ${id} not found`)
-    const next = stampUpdate(record, changes)
-    await db.entries.put(next)
-    await reconcileMeterChain(next.practiceId)
-    return (await db.entries.get(id)) || next
+    return db.transaction('rw', db.entries, async () => {
+      const record = await db.entries.get(id)
+      if (!record) throw new Error(`Entry ${id} not found`)
+      // An entry moved to another practice leaves a gap in the one it left.
+      return write(stampUpdate(record, changes), record.practiceId)
+    })
   }
 
   async function remove(id) {
-    const record = await db.entries.get(id)
-    if (!record) return null
-    const next = stampTombstone(record)
-    await db.entries.put(next)
-    await reconcileMeterChain(next.practiceId)
-    return next
+    return db.transaction('rw', db.entries, async () => {
+      const record = await db.entries.get(id)
+      return record ? write(stampTombstone(record)) : null
+    })
   }
 
   /**
-   * Deltas are canonical and the reading is retained only for auditing, so
-   * inserting, editing or deleting a meter entry invalidates every reading
-   * after it. Rather than patching neighbours, the whole chain is recomputed
-   * and only genuinely changed rows are written — a full recompute cannot
-   * drift the way an incremental patch can, and for one practitioner the list
-   * is small enough that the cost does not matter.
-   *
-   * Rows whose count changes are marked dirty, because their count changed
-   * and that has to replicate.
+   * Store an entry and bring the clicker counts around it up to date, as one
+   * step: a sync landing between the two would otherwise see the new reading
+   * with the old counts. Returns the entry with its count settled.
    */
-  async function reconcileMeterChain(practiceId) {
-    const rows = live(await db.entries.where('practiceId').equals(practiceId).toArray())
-    if (!rows.some((row) => row.inputMode === 'meter')) return 0
-
-    const now = nowInstant()
-    const corrected = applyMeterChain(rows)
-    const changed = corrected.filter((row, index) => row.count !== rows[index].count)
-    if (changed.length) {
-      await db.entries.bulkPut(changed.map((row) => ({ ...row, updatedAt: now, dirty: 1 })))
-    }
-    return changed.length
+  async function write(record, previousPracticeId = null) {
+    return db.transaction('rw', db.entries, async () => {
+      await db.entries.put(record)
+      await recalculateMeterCounts(db, [record.practiceId, previousPracticeId])
+      return db.entries.get(record.id)
+    })
   }
 
   return {
@@ -228,11 +214,35 @@ export function createEntriesRepo(db) {
     create,
     update,
     remove,
-    reconcileMeterChain,
   }
 }
 
 /* ---------------------------------------------------------------------- goals */
+
+/** Newest first. Ties end on `id`, so that every device agrees on the order. */
+function byNewestGoal(a, b) {
+  if (a.createdAt !== b.createdAt) return a.createdAt > b.createdAt ? -1 : 1
+  if (a.active !== b.active) return b.active - a.active
+  return a.id < b.id ? -1 : 1
+}
+
+/**
+ * One practice's goals as they should be read: newest first, one active.
+ *
+ * Creating a goal supersedes the one before it, but only the ones this device
+ * knew about, so two devices setting a goal apart leave two rows marked
+ * active. The one created last is the goal. This is worked out on reading and
+ * never written back: it is the same on every device without being synced.
+ */
+function settleGoals(goals) {
+  const ordered = [...goals].sort(byNewestGoal)
+  const current = ordered.find((goal) => goal.active === 1)
+  return ordered.map((goal) =>
+    goal === current || goal.active !== 1
+      ? goal
+      : { ...goal, active: 0, supersededAt: goal.supersededAt || current.createdAt },
+  )
+}
 
 /**
  * Goals are a history, not a single mutable row. Revising a target date
@@ -241,17 +251,22 @@ export function createEntriesRepo(db) {
  */
 export function createGoalsRepo(db) {
   async function listByPractice(practiceId) {
-    const rows = live(await db.goals.where('practiceId').equals(practiceId).toArray())
-    return rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    return settleGoals(live(await db.goals.where('practiceId').equals(practiceId).toArray()))
   }
 
   async function activeFor(practiceId) {
     return (await listByPractice(practiceId)).find((goal) => goal.active === 1) || null
   }
 
+  /** At most one per practice. */
   async function allActive() {
-    const rows = live(await db.goals.toArray())
-    return rows.filter((goal) => goal.active === 1)
+    const byPractice = new Map()
+    for (const goal of live(await db.goals.toArray())) {
+      byPractice.set(goal.practiceId, [...(byPractice.get(goal.practiceId) || []), goal])
+    }
+    return [...byPractice.values()].flatMap((goals) =>
+      settleGoals(goals).filter((goal) => goal.active === 1),
+    )
   }
 
   /** Creating a goal supersedes whatever was active for that practice. */

@@ -23,7 +23,8 @@ function timeOf(record) {
 }
 
 /**
- * Resolve one record.
+ * Resolve one record changed separately in two places: on two devices, or here
+ * and in a backup being imported.
  *
  *   if !local                                -> remote
  *   if remote.deletedAt && !local.deletedAt  -> remote   // delete wins
@@ -36,7 +37,7 @@ function timeOf(record) {
  * rule has to be written down and tested rather than left to whichever branch
  * happens to execute first. Predictable beats clever.
  *
- * Ties go to local, so replaying an identical pull changes nothing.
+ * Ties go to local, so re-importing a backup already applied changes nothing.
  */
 export function mergeRecord(local, remote) {
   if (!local) return remote ?? null
@@ -51,24 +52,17 @@ export function mergeRecord(local, remote) {
   return timeOf(remote) > timeOf(local) ? remote : local
 }
 
-/** Which side won, and whether the local row needs writing at all. */
-export function mergeDecision(local, remote) {
-  const winner = mergeRecord(local, remote)
-  if (winner === local) return { winner: 'local', record: local, changed: false }
-  if (!local) return { winner: 'remote', record: remote, changed: true }
-  return { winner: 'remote', record: remote, changed: true }
-}
-
 /**
- * Merge a pulled batch against local rows.
+ * Apply a pulled page to local rows.
  *
- * A row still marked `dirty` locally is never clobbered by a pull: the local
- * write has not been accepted by the server yet, so the pulled version is by
- * definition older than something the server has not seen. It stays put and
- * goes out on the next push.
+ * A row with unsent changes is left alone: the server has not been offered
+ * that write yet, and the next push is where the two are settled. Any other
+ * row takes the server's version. Clocks are not compared, because a clean row
+ * holds nothing of its own to defend, and comparing them would let a device
+ * ignore an edit made on another whose clock runs slow.
  *
- * Idempotent by construction — replaying the same batch produces the same
- * empty write set the second time.
+ * Idempotent: a row already at the server's number is the same version and is
+ * not written again, so replaying a page writes nothing the second time.
  */
 export function mergeBatch(localById, remoteRows) {
   const writes = []
@@ -77,16 +71,14 @@ export function mergeBatch(localById, remoteRows) {
   for (const remote of remoteRows) {
     const local = localById.get(remote.id) || null
 
-    if (local && local.dirty) {
+    if (local?.dirty) {
       skipped.push({ id: remote.id, reason: 'dirty' })
       continue
     }
+    if (local && remote.serverSeq != null && local.serverSeq === remote.serverSeq) continue
 
-    const decision = mergeDecision(local, remote)
-    if (decision.changed) {
-      // A row arriving from the server is, by definition, on the server.
-      writes.push({ ...decision.record, dirty: 0 })
-    }
+    // A row arriving from the server is, by definition, on the server.
+    writes.push({ ...remote, dirty: 0 })
   }
 
   return { writes, skipped }

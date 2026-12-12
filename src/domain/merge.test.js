@@ -122,12 +122,24 @@ describe('mergeBatch', () => {
     expect(result.skipped).toEqual([{ id: 'e1', reason: 'dirty' }])
   })
 
-  /** An unmodified local row takes the newer remote version. */
-  it('applies a newer remote row over a clean local one', () => {
-    const local = new Map([['e1', row({ updatedAt: '2025-06-01T00:00:00.000Z', count: 108 })]])
-    const result = mergeBatch(local, [row({ updatedAt: '2025-06-05T00:00:00.000Z', count: 216 })])
-    expect(result.writes).toHaveLength(1)
-    expect(result.writes[0].count).toBe(216)
+  /**
+   * A row with nothing unsent takes the server's version whichever clock reads
+   * later. Comparing them would ignore an edit the server had accepted from a
+   * device whose clock runs slow, and leave the two devices apart for good.
+   */
+  it('takes the server version over a clean local row, whatever the clocks say', () => {
+    for (const updatedAt of ['2025-06-05T00:00:00.000Z', '2025-05-01T00:00:00.000Z']) {
+      const local = new Map([['e1', row({ count: 108, serverSeq: 1 })]])
+      const result = mergeBatch(local, [row({ updatedAt, count: 216, serverSeq: 2 })])
+      expect(result.writes).toHaveLength(1)
+      expect(result.writes[0]).toMatchObject({ count: 216, updatedAt, serverSeq: 2 })
+    }
+  })
+
+  /** A deletion undone elsewhere arrives as an ordinary live row. */
+  it('takes a live row over a clean local tombstone', () => {
+    const local = new Map([['e1', row({ deletedAt: '2025-06-01T00:00:00.000Z', serverSeq: 1 })]])
+    expect(mergeBatch(local, [row({ serverSeq: 2 })]).writes[0].deletedAt).toBe(null)
   })
 
   /** Anything arriving from the server is, by definition, on the server. */
@@ -143,8 +155,8 @@ describe('mergeBatch', () => {
    * about what it already applied.
    */
   it('is idempotent when the same batch is applied twice', () => {
-    const remote = [row({ updatedAt: '2025-06-05T00:00:00.000Z', count: 216 })]
-    const local = new Map([['e1', row({ updatedAt: '2025-06-01T00:00:00.000Z', count: 108 })]])
+    const remote = [row({ updatedAt: '2025-06-05T00:00:00.000Z', count: 216, serverSeq: 2 })]
+    const local = new Map([['e1', row({ count: 108, serverSeq: 1 })]])
 
     const first = mergeBatch(local, remote)
     expect(first.writes).toHaveLength(1)
@@ -154,12 +166,13 @@ describe('mergeBatch', () => {
     expect(second.writes).toHaveLength(0)
   })
 
-  /** An older remote row is ignored rather than rolling local back. */
-  it('ignores a remote row older than the local one', () => {
-    const local = new Map([['e1', row({ updatedAt: '2025-06-10T00:00:00.000Z' })]])
-    expect(mergeBatch(local, [row({ updatedAt: '2025-06-01T00:00:00.000Z' })]).writes).toHaveLength(
-      0,
-    )
+  /**
+   * The same number is the same version. A clicker count recalculated here
+   * must not be put back to the server's copy of it on every pull.
+   */
+  it('leaves a row alone when it is already at that number', () => {
+    const local = new Map([['e1', row({ count: 50, serverSeq: 2 })]])
+    expect(mergeBatch(local, [row({ count: 100, serverSeq: 2 })]).writes).toEqual([])
   })
 
   /** Tombstones travel as complete rows and merge by the same rules. */

@@ -15,6 +15,7 @@
  */
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { eachDay } from '../domain/dateUtils.js'
 import { createHarness, mountPage, seedPractice } from './mountPage.js'
 import OverviewPage from '../pages/OverviewPage.vue'
@@ -43,6 +44,19 @@ describe('OverviewPage', () => {
     expect(text).toContain('Karma Kagyu')
     // The disclaimer is not optional: the application takes no position.
     expect(text).toContain('follow your own teacher')
+  })
+
+  /**
+   * Two devices that each start from a preset end up with every practice
+   * twice, so a second device is pointed at pairing before it can.
+   */
+  it('points a second device to pairing above the presets', async () => {
+    const wrapper = mountPage(OverviewPage, harness)
+    await flushPromises()
+    const text = wrapper.text()
+    expect(text).toContain('Pair this one in Settings')
+    expect(text.indexOf('Pair this one in Settings')).toBeLessThan(text.indexOf('Use this'))
+    expect(wrapper.find('.ng-firstrun a[href$="settings"]').exists()).toBe(true)
   })
 
   /** With practices present it shows the cards, totals and quick add. */

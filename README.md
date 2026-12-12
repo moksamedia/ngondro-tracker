@@ -90,7 +90,7 @@ number they arrived at.
 
 Hand-rolled, because one writer means the hard part of sync is absent. The
 server is authoritative for **ordering only**: it assigns a monotonic sequence
-to every accepted write and never arbitrates content beyond `mergeRecord`,
+to every accepted write and never arbitrates content beyond `resolvePush`,
 which it imports from the client's own domain layer.
 
 The watermark is a server-assigned sequence, never a timestamp. A timestamp
@@ -98,10 +98,19 @@ watermark keyed to client clocks means a device with a skewed clock either wins
 every conflict forever or loses every one, and the failure is invisible until
 the data is already wrong.
 
-Merge rules, in order: a delete beats an edit in both directions, then newer
-`updatedAt` wins, then local. A locally dirty row is never overwritten by a
-pull. The pull is idempotent and the watermark advances only after the merge
-commits, so an interrupted sync resumes rather than skips.
+A pushed row carries the number this device last saw for it. The server takes
+the first rule that fits: a row it has never seen is accepted; one identical to
+what it holds changes nothing; one based on the version it holds is accepted
+without comparing clocks; and only a row changed separately on two devices is
+arbitrated, where a delete beats an edit and then the newer `updatedAt` wins.
+
+A pull replaces any row that has nothing unsent and leaves the rest alone. It is
+idempotent and the watermark advances only after the merge commits, so an
+interrupted sync resumes rather than skips.
+
+Two values are worked out on each device and never synced as changes: the count
+of a clicker entry, which depends on the reading before it, and which goal is
+active where two devices each set one.
 
 ## Setting up the server
 
@@ -242,8 +251,9 @@ it is a manual step until you decide where the dumps should live.
 If you ever restore the server from one of these, use **Settings → Sync →
 Re-send everything to the server** on each device. A restored server has no
 record of what it already received, while the clients still believe everything
-was sent — so without this the restored gap is never refilled and nobody
-notices.
+was sent. A device notices by itself when the server's counter is lower than its
+own, but not if another device has pushed the counter past it first, so do this
+on every device rather than relying on that.
 
 ### If something goes wrong
 
@@ -275,8 +285,9 @@ defence.
 - `navigator.storage.persist()` is requested on first run. Without it Safari
   evicts the database after about a week of inactivity.
 
-Restoring from a snapshot clears `serverSeq` and `lastSyncedSeq`, so restored
-rows re-push as fresh writes rather than being treated as already synced.
+Rows restored from a snapshot are sent at the next sync. One chosen over what
+this device holds keeps the device's number for it, which is how a restore
+undoes a deletion that had already synced.
 
 Snapshot the server separately: `npm run db:export -- backup.sql`, kept
 somewhere the Worker cannot reach.

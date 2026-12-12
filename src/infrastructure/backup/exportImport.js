@@ -13,6 +13,7 @@
 
 import { ALL_TABLES, EXPORT_SCHEMA_VERSION, REPLICATED_TABLES } from '../db/db.js'
 import { mergeRecord } from '../../domain/merge.js'
+import { recalculateMeterCounts } from '../db/meterChain.js'
 import { nowInstant } from '../db/record.js'
 
 export const EXPORT_APP = 'ngondro-tracker'
@@ -84,9 +85,9 @@ export function parseSnapshot(text) {
 /**
  * Work out what an import would do, without doing it.
  *
- * Rows are reconciled with the same `mergeRecord` the sync loop uses, so an
- * import behaves exactly like a pull: newer wins, a delete beats an edit, and
- * re-importing a file that is already applied changes nothing. Anything where
+ * Rows are reconciled with the same `mergeRecord` that settles two devices
+ * changing one row apart: newer wins, a delete beats an edit, and re-importing
+ * a file that is already applied changes nothing. Anything where
  * local and imported genuinely differ is reported rather than resolved
  * silently — nothing is dropped without the practitioner seeing it.
  */
@@ -151,38 +152,58 @@ export async function planImport(db, snapshot) {
  * capability has to be here. `plan.resurrects` counts them so the caller can
  * say what is about to come back before it does.
  *
- * Written rows are marked dirty so a restored device re-pushes them rather
- * than assuming the server already has them.
+ * Written rows are marked dirty so they are sent to the server. What number
+ * they carry decides how it receives them:
+ *
+ * - A backup row chosen over one held here keeps the number *this device* last
+ *   saw for it, and takes the current time. The choice was made looking at that
+ *   version, so it counts as an edit of it. That is how a restore undoes a
+ *   deletion that had already synced.
+ * - A row new to this device drops the number saved in the backup, which says
+ *   what some device once saw and nothing about what this one has.
  */
 export async function applyImport(
   db,
   snapshot,
   { strategy = 'merge', includeSettings = true } = {},
 ) {
-  const plan = await planImport(db, snapshot)
   const applied = { added: 0, updated: 0, overwritten: 0, settings: 0 }
+  const now = nowInstant()
 
-  await db.transaction('rw', db.practices, db.entries, db.goals, db.settings, async () => {
+  const addRow = ({ imported }) => ({ ...imported, serverSeq: null, dirty: 1 })
+  const chooseRow = ({ imported, local }) => ({
+    ...imported,
+    serverSeq: local.serverSeq ?? null,
+    updatedAt: now,
+    dirty: 1,
+  })
+
+  return db.transaction('rw', db.practices, db.entries, db.goals, db.settings, async () => {
+    // Planned again in here: a sync since the plan was shown may have changed
+    // the rows, or the numbers they carry.
+    const plan = await planImport(db, snapshot)
+    const overwritten = strategy === 'replace' ? plan.conflicts : []
+
     for (const table of REPLICATED_TABLES) {
-      const writes = []
-
-      for (const item of plan.added) {
-        if (item.table === table) writes.push({ ...item.imported, dirty: 1 })
-      }
-      applied.added += writes.length
-
-      const updates = plan.updated.filter((item) => item.table === table)
-      for (const item of updates) writes.push({ ...item.imported, dirty: 1 })
-      applied.updated += updates.length
-
-      if (strategy === 'replace') {
-        const overrides = plan.conflicts.filter((item) => item.table === table)
-        for (const item of overrides) writes.push({ ...item.imported, dirty: 1 })
-        applied.overwritten += overrides.length
-      }
-
+      const inTable = (items) => items.filter((item) => item.table === table)
+      const writes = [
+        ...inTable(plan.added).map(addRow),
+        ...inTable(plan.updated).map(chooseRow),
+        ...inTable(overwritten).map(chooseRow),
+      ]
       if (writes.length) await db[table].bulkPut(writes)
     }
+    applied.added = plan.added.length
+    applied.updated = plan.updated.length
+    applied.overwritten = overwritten.length
+
+    const entries = [...plan.added, ...plan.updated, ...overwritten].filter(
+      (item) => item.table === 'entries',
+    )
+    await recalculateMeterCounts(
+      db,
+      entries.flatMap(({ imported, local }) => [imported.practiceId, local?.practiceId]),
+    )
 
     if (includeSettings && Array.isArray(snapshot.settings)) {
       // Also filtered on the way in, so a snapshot taken before this was
@@ -191,9 +212,9 @@ export async function applyImport(
       await db.settings.bulkPut(restorable)
       applied.settings = restorable.length
     }
-  })
 
-  return { plan, applied }
+    return { plan, applied }
+  })
 }
 
 /* ------------------------------------------------------------------- CSV */

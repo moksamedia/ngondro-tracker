@@ -68,7 +68,8 @@ export const useSyncStore = defineStore('sync', () => {
       lastResult.value = { ...result, reason }
       state.value = await _repos.syncState.all()
       await refreshPending()
-      if (result.ok && (result.pull?.merged || result.push?.conflicts)) {
+      // Also after a failure: an earlier batch or page may already have landed.
+      if (result.pull?.merged || result.push?.conflicts) {
         await usePracticeStore().loadAll()
       }
       return result

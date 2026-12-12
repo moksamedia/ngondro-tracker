@@ -1,6 +1,7 @@
 # Sync between my own devices: plan
 
-Written 2026-12-12. Nothing here is built yet.
+Written 2026-12-12. Stages 1 and 2 are built; see "What building it changed".
+The review is next. Nothing is deployed.
 
 **Goal.** Andrew's practice data syncs between his own devices, with a copy on
 a server. The app stays local-first: it works offline exactly as now.
@@ -278,6 +279,26 @@ different days, so this is worth doing if settings ever differ between devices.
 
 **Done when:** changing the day-start hour on one test device changes it on the
 other, and a version 1 backup still imports.
+
+## What building it changed
+
+Stages 1 and 2 followed the design above, with these differences.
+
+- **"Identical" leaves out the count of a clicker entry.** Each device works
+  that out for itself, so the server's copy can be out of date on every device.
+  Comparing it made "Re-send everything" report conflicts again.
+- **"Re-send everything" keeps the number on rows still unsent.** Clearing it
+  undid a restore: the row then looked like a rival to its own deletion, and
+  the deletion won. Settings tells people to press it after restoring. A
+  restored server still clears every number.
+- **The restored-server check is one extra request a cycle,** to `/api/health`
+  before the push. An open device makes roughly 900 requests a day, not 600.
+- **The restored-server check can miss.** If another device pushes the counter
+  past this device's number first, it is no longer lower. "Re-send everything"
+  on each device repairs it, so that step stays in the README.
+- **The hint under "Re-send everything" in Settings is out of date.** It says
+  restored rows are never sent otherwise; they now are. `SettingsPage.vue` was
+  off limits, so the wording still has to be changed.
 
 ## Known and accepted
 
