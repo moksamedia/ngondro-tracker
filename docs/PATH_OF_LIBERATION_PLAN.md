@@ -1,6 +1,7 @@
 # Path of Liberation homework, tracked by hours: plan
 
-Written 2026-12-12. Nothing here is built yet.
+Written 2026-12-12. **Stage 1 is built**, and so is the part of Stage 3 that
+offers both tracks on the home screen. Next: Stage 2, and the rest of Stage 3.
 
 **Goal.** Log practice time against an hours target, and set up the homework
 for any level of Tergar's Path of Liberation in one step.
@@ -30,9 +31,9 @@ plan follows the page above. Every amount stays editable after it is added.
 
 ## Decisions for Andrew
 
-Each has a default the plan is written to.
+Retreat days are settled: a counter of their own. The second keeps its default.
 
-1. **Retreat days: a counter of their own (default).** Adding a level also adds
+1. **Retreat days: a counter of their own (chosen 2026-12-12).** Adding a level also adds
    a small practice, "Level 1: Retreat days", with a target of 4. On a retreat
    day you log your sessions as usual and add 1 to it. You judge whether the day
    reached 6 hours.
@@ -61,8 +62,8 @@ hold all of it. `PROMPT.md` reserved a separate `targetMinutes` for this. It
 stays unused: goals only have `targetCount`, so a second target field would make
 every reader choose between two.
 
-**Changing a practice between count and time is blocked once it has entries or
-an opening balance.** 108 prostrations must not become 108 minutes.
+**Changing a practice between count and time is blocked once it has entries, an
+opening balance or a goal.** 108 prostrations must not become 108 minutes.
 
 ### One module decides how an amount looks
 
@@ -75,7 +76,9 @@ an opening balance.** 108 prostrations must not become 108 minutes.
 | `formatAmountRate(value, practice)` | `108`                                           | `43m`                        |
 | `amountUnit(practice)`              | `prostrations`                                  | empty; the figure carries it |
 | `quickAddOptions(practice)`         | +10, +100, +500; only +1 if the target is ≤ 100 | +15m, +30m, +1h              |
-| `chartScale(practice)`              | as now                                          | axis in hours, not minutes   |
+
+Charts convert separately, in `src/components/charts/chartScale.js`: time is
+plotted in hours, because a round number of minutes is not a round time.
 
 The `+1` rule is for retreat days, where a stray `+100` would be absurd.
 
@@ -89,28 +92,33 @@ accepted and means 1h 30m.
 ### The overview must not add minutes to repetitions
 
 Today the heatmap sums every practice, and all practices share one chart axis.
-On that axis 100 hours (6,000 minutes) would lie flat beneath 111,111. Both
-panels get a **Counts / Time** switch, shown only when both kinds exist.
+On that axis 100 hours (6,000 minutes) would lie flat beneath 111,111. One
+**Counts / Time** switch sets both panels, shown only when both kinds exist.
 
 Time on the heatmap is timed practice plus any minutes recorded against counted
 sessions.
 
 ### Adding a level
 
-`LevelDialog.vue`, opened from a button on the Practices page and from the
-first-run screen:
+**On the home screen (built).** With no practices yet, the home screen offers a
+card for each track beside the lineage presets. Choose a level and "Use this"
+adds its homework. Ngöndro Level 5 appears twice, once for each of its two
+options. Each level has the shape of a preset (`pathOfLiberation.js`), and
+`findPreset` knows about them, so adding one needs no new store code.
 
-1. Choose a track and a level. Ngöndro Level 5 appears twice, once for each of
-   its two options.
-2. Each requirement is listed with a tick box and an "Already done" amount,
-   which becomes the opening balance. It counts towards progress and not towards
-   the pace.
+**Once there are practices (Stage 3).** The home screen then shows the overview,
+so the cards are out of reach. `LevelDialog.vue`, opened from the Practices
+page, covers the next level and anyone who already has practices:
+
+1. Choose a track and a level.
+2. Each requirement has a tick box and an "Already done" amount, which becomes
+   the opening balance. It counts towards progress and not towards the pace.
 3. Add. They become ordinary, editable practices named with their level, for
    example "Level 1: Bodhichitta".
 
 Only the chosen level is added. Planned practices appear on the overview, so
 adding all five would fill it. The standing note that your own teacher's
-instructions come first is shown in the dialog.
+instructions come first is shown in both places.
 
 ## Structure
 
@@ -134,10 +142,11 @@ No new stored state. The overview switch is local to its panel.
 | `src/components/GoalEditor.vue`                | 369                     | Use `amounts.js` and `DurationInput`                                     | 2     |
 | `src/pages/PracticeDetailPage.vue`             | 252                     | Use `amounts.js`                                                         | 2     |
 | `src/infrastructure/backup/exportImport.js`    | 281                     | Daily-totals CSV: separate totals for counts and minutes                 | 2     |
-| `src/domain/pathOfLiberation.js` and test      | new                     | The homework table as data, and the practices each level makes           | 3     |
+| `src/domain/pathOfLiberation.js` and test      | new                     | The homework table as data, each level in the shape of a preset          | built |
 | `src/components/LevelDialog.vue` and test      | new                     | The dialog                                                               | 3     |
 | `src/pages/PracticesPage.vue`                  | 206                     | The button; `amounts.js` in its table                                    | 3     |
-| `src/components/FirstRunPanel.vue`             | 137                     | A link to the dialog                                                     | 3     |
+| `src/components/FirstRunPanel.vue`             | 137, now 100            | A card for each track; the card itself moved to `PresetCard.vue`         | built |
+| `PresetCard.vue`, `PathTrackCard.vue`          | new                     | One starting set; the same with a level to choose                        | built |
 | `src/pages/SettingsPage.vue`                   | 758, **over the limit** | Not touched                                                              |       |
 
 Every other file stays under 500 lines. `QuickAdd.vue` is the one to watch. If it
@@ -164,8 +173,8 @@ to `timedPages.test.js`; stage 3 keeps to its own test files.
 this file.
 
 **Alongside the sync plan.** `docs/SYNC_PLAN.md` Stage 2 also edits
-`exportImport.js` and `FirstRunPanel.vue`, in different parts. Do not run it at
-the same time as stage 2 or 3 here in one checkout. Otherwise the two plans can
+`exportImport.js`, in a different part. Do not run it at the same time as stage
+2 here in one checkout. Otherwise the two plans can
 go in either order.
 
 ### Stage 1: timed practices
@@ -217,21 +226,23 @@ and the overview with a timed practice and finds no bare minute figure such as
 `6,000`; a counted practice's pages read exactly as before; the daily-totals CSV
 never sums minutes with counts.
 
-### Stage 3: Path of Liberation levels
+### Stage 3: adding a level to existing practices
 
-**Copy:** `presets.js` for the data, colours and the note about teachers;
-`PracticeForm.vue` for the dialog.
+The homework data and the home-screen cards are built. What is left is
+`LevelDialog.vue` and its button on the Practices page.
 
-`pathOfLiberation.js` holds the homework table above with the source address and
-the date read. It returns drafts in the shape `practicesFromPreset` does; the
-store's existing `createPractice` saves them. Hours are written as hours in the
-table and converted to minutes in one place.
+**Copy:** `PathTrackCard.vue` for choosing a level; `PracticeForm.vue` for the
+dialog; `seed.js` for continuing the sort order and colours of the practices
+already there.
 
-**Done when:** tests and lint pass; a test checks every figure against the table
-in this file; Nectar Level 1 adds two practices (100 hours and 4 retreat days);
-ngöndro Level 1 adds six; both options for ngöndro Level 5 are offered; an
-unticked requirement is not created; an "Already done" of 12h 30m becomes an
-opening balance of 750.
+Take the drafts from `practicesFromPreset`, drop the unticked ones, set the
+opening balances and save each with the store's `createPractice`. "Already done"
+uses `DurationInput` for a timed requirement.
+
+**Done when:** tests and lint pass; the dialog lists every level of both tracks;
+an unticked requirement is not created; an "Already done" of 12h 30m becomes an
+opening balance of 750; new practices sort after the existing ones and take
+unused colours. `PracticesPage` shows no bare minute figure for a timed practice.
 
 ### Review
 

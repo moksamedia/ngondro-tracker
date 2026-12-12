@@ -10,6 +10,8 @@
  * The application takes no position on any of it.
  */
 
+import { findPathLevel } from './pathOfLiberation.js'
+
 export const PRESET_DISCLAIMER =
   'Presets are a starting point for setup only. Counts, ordering and content ' +
   'vary between lineages and teachers — follow your own teacher’s instructions.'
@@ -101,8 +103,9 @@ export const PRESETS = Object.freeze([
   },
 ])
 
+/** A lineage preset, or one level of the Path of Liberation. */
 export function findPreset(presetId) {
-  return PRESETS.find((preset) => preset.id === presetId) || null
+  return PRESETS.find((preset) => preset.id === presetId) || findPathLevel(presetId)
 }
 
 /**

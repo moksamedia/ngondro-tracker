@@ -34,6 +34,7 @@ src/
     amounts.js         how an amount reads: a count, or hours and minutes
     counting.js        entry values, meter delta chain
     dayTotals.js       day totals across practices, counts and minutes apart
+    pathOfLiberation.js  Tergar's homework, level by level
     presets.js         lineage presets and the practice palette
     projections.js     rates, estimates, required pace, on-track, streaks
     merge.js           conflict resolution, shared with the server
