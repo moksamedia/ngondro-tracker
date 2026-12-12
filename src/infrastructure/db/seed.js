@@ -7,13 +7,13 @@
  * lineage — after seeding there is no preset, only practices.
  */
 
-import { practicesFromPreset } from '../../domain/presets.js'
+import { nextSortOrder, practicesFromPreset } from '../../domain/presets.js'
 
 export async function seedFromPreset(repos, presetId, options = {}) {
   const existing = await repos.practices.all()
   const drafts = practicesFromPreset(presetId, {
     defaultTargetCount: options.defaultTargetCount ?? null,
-    startingSortOrder: existing.length,
+    startingSortOrder: nextSortOrder(existing),
     usedColors: existing.map((practice) => practice.color),
   })
 

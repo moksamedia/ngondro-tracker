@@ -85,7 +85,7 @@ import { computed, ref, watch } from 'vue'
 import DurationInput from './DurationInput.vue'
 import { amountUnit, formatAmount, isTimed } from '../domain/amounts.js'
 import { PATH_TRACKS } from '../domain/pathOfLiberation.js'
-import { PRESET_DISCLAIMER, practicesFromPreset } from '../domain/presets.js'
+import { nextSortOrder, PRESET_DISCLAIMER, practicesFromPreset } from '../domain/presets.js'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
 
@@ -122,17 +122,17 @@ async function add() {
   saving.value = true
   try {
     const existing = practiceStore.practices
+    const firstPlace = nextSortOrder(existing)
     const drafts = practicesFromPreset(level.value.id, {
-      startingSortOrder: existing.length,
       usedColors: existing.map((practice) => practice.color),
     })
-    // Leaving one out must not leave a gap in the order or a colour unused.
+    // Places are given out after the unticked are dropped, so they leave no gap.
     const chosen = drafts.filter((_, index) => rows.value[index]?.ticked)
     const ticked = rows.value.filter((row) => row.ticked)
     for (const [index, draft] of chosen.entries()) {
       await practiceStore.createPractice({
         ...draft,
-        sortOrder: existing.length + index,
+        sortOrder: firstPlace + index,
         openingBalance: Math.max(0, Math.trunc(Number(ticked[index].done) || 0)),
         status: 'active',
       })

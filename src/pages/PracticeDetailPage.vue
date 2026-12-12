@@ -9,7 +9,7 @@
 
     <div v-else class="ng-page-wrap">
       <header class="ng-detail__header">
-        <div class="row items-start no-wrap q-gutter-lg">
+        <div class="row items-start q-gutter-lg ng-detail__summary">
           <ProgressRing
             :value="aggregates.percent"
             :color="practice.color"
@@ -39,7 +39,7 @@
             </div>
 
             <div class="ng-detail__meta">
-              <span class="ng-faint">
+              <span v-if="aggregates.remaining !== null" class="ng-faint">
                 {{ formatAmount(aggregates.remaining, practice) }} remaining
               </span>
               <span class="ng-faint">Started {{ formatMediumDate(aggregates.start) }}</span>
@@ -212,10 +212,20 @@ function confirmDelete() {
   border-bottom: 1px solid var(--ng-rule);
 }
 
+.ng-detail__header .ng-detail__summary {
+  flex-wrap: nowrap;
+}
+
 .ng-detail__name {
   font-size: 1.35rem;
-  margin: 0;
+  line-height: 1.3;
+  // The row's own gutter, which a heading's margin would otherwise replace.
+  margin: 8px 0 0 8px;
   font-weight: 500;
+}
+
+.ng-detail__summary .ng-swatch {
+  flex-shrink: 0;
 }
 
 .ng-detail__desc {
@@ -251,11 +261,19 @@ function confirmDelete() {
   border-top: 1px solid var(--ng-rule);
 }
 
+// Beside the name, the estimate's sentence would take the width and leave the
+// name a word to a line. Below it, both have room.
 @media (max-width: 1023px) {
+  .ng-detail__header .ng-detail__summary {
+    flex-wrap: wrap;
+  }
+
   .ng-detail__estimate {
     border-left: none;
     padding-left: 0;
     min-width: 0;
+    // The whole row, less the gutter's own margin.
+    flex: 1 1 calc(100% - 24px);
   }
 }
 </style>

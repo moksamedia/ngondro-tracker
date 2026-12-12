@@ -1,7 +1,7 @@
 # Path of Liberation homework, tracked by hours: plan
 
-Written 2026-12-12. **Stage 1 is built**, and so is the part of Stage 3 that
-offers both tracks on the home screen. Next: Stage 2, and the rest of Stage 3.
+Written 2026-12-12. **All three stages are built and merged.** Next: the review
+at the end of this file, by a fresh session.
 
 **Goal.** Log practice time against an hours target, and set up the homework
 for any level of Tergar's Path of Liberation in one step.
@@ -106,7 +106,7 @@ adds its homework. Ngöndro Level 5 appears twice, once for each of its two
 options. Each level has the shape of a preset (`pathOfLiberation.js`), and
 `findPreset` knows about them, so adding one needs no new store code.
 
-**Once there are practices (Stage 3).** The home screen then shows the overview,
+**Once there are practices (built).** The home screen then shows the overview,
 so the cards are out of reach. `LevelDialog.vue`, opened from the Practices
 page, covers the next level and anyone who already has practices:
 

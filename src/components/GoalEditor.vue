@@ -224,7 +224,8 @@ const candidateDateInput = computed({
 
 const remainingForCandidate = computed(() => {
   const target = Number(candidateTarget.value)
-  if (!Number.isFinite(target)) return null
+  // An empty field is no target, not a target of nought that is already reached.
+  if (!(target > 0)) return null
   return Math.max(0, target - aggregates.value.total)
 })
 

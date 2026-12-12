@@ -137,6 +137,23 @@ describe('LevelDialog', () => {
     expect(checkboxes().every((box) => box.getAttribute('aria-checked') === 'true')).toBe(true)
     wrapper.unmount()
   })
+
+  it('sorts after the existing practices when one has been deleted', async () => {
+    const first = harness.practiceStore.practices[0]
+    await seedPractice(harness.repos, { days: 0, name: 'Second' })
+    await seedPractice(harness.repos, { days: 0, name: 'Third' })
+    await harness.repos.practices.remove(first.id)
+    await harness.practiceStore.loadAll()
+
+    await open()
+    await click(byLabel('Add'))
+    expect((await added(4)).map((practice) => practice.name)).toEqual([
+      'Second',
+      'Third',
+      'Level 1: Nectar of the Path',
+      'Level 1: Retreat days',
+    ])
+  })
 })
 
 describe('PracticesPage with a timed practice', () => {

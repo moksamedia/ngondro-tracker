@@ -41,6 +41,14 @@ export function nextColor(usedColors = []) {
   )
 }
 
+/**
+ * The place after the last practice. Not the number of practices: deleting one
+ * leaves a gap, and counting would then land a new one among the others.
+ */
+export function nextSortOrder(practices) {
+  return practices.reduce((next, { sortOrder }) => Math.max(next, (sortOrder ?? 0) + 1), 0)
+}
+
 const p = (name, unit, targetCount, description = '') => ({
   name,
   unit,
