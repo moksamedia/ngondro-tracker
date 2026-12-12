@@ -27,26 +27,12 @@
             </div>
           </div>
 
-          <section v-if="projections.length" class="ng-panel q-mt-lg">
-            <div class="row items-baseline justify-between q-mb-sm">
-              <h2 class="ng-section-title q-mb-none">Accumulation</h2>
-              <span class="ng-faint ng-panel__hint">
-                Dashed lines show the pace each target date requires
-              </span>
-            </div>
-            <CumulativeChart :series="projections" :today="today" :height="330" />
-          </section>
-
-          <section v-if="hasHistory" class="ng-panel q-mt-lg">
-            <h2 class="ng-section-title">All practice, last twelve months</h2>
-            <CalendarHeatmap
-              :totals="practiceStore.combinedDailyTotals"
-              :today="today"
-              color="#6E5B48"
-              unit="counts"
-              :height="200"
-            />
-          </section>
+          <OverviewCharts
+            :practices="practiceStore.practices"
+            :projections="projections"
+            :totals="practiceStore.combinedDailyTotals"
+            :today="today"
+          />
         </div>
 
         <!-- Working column: always visible on a desktop viewport, so logging a
@@ -101,8 +87,7 @@ import PracticeCard from '../components/PracticeCard.vue'
 import QuickAdd from '../components/QuickAdd.vue'
 import TodayPanel from '../components/TodayPanel.vue'
 import FirstRunPanel from '../components/FirstRunPanel.vue'
-import CumulativeChart from '../components/charts/CumulativeChart.vue'
-import CalendarHeatmap from '../components/charts/CalendarHeatmap.vue'
+import OverviewCharts from '../components/OverviewCharts.vue'
 
 const $q = useQuasar()
 const practiceStore = usePracticeStore()
@@ -119,8 +104,6 @@ const projections = computed(() =>
 )
 
 const showFirstRun = computed(() => practiceStore.loaded && practiceStore.practices.length === 0)
-
-const hasHistory = computed(() => practiceStore.entries.length > 0)
 </script>
 
 <style lang="scss">

@@ -12,7 +12,6 @@ import {
   applyMeterChain,
   meterAnomalies,
   orderEntriesChronologically,
-  quickAddOptions,
   recomputeMeterChain,
   resolveEntryCount,
 } from './counting.js'
@@ -25,14 +24,6 @@ const meter = (id, practiceDate, meterReading, occurredAt = null) => ({
   inputMode: 'meter',
   createdAt: `2025-01-01T00:00:0${id.length}.000Z`,
   deletedAt: null,
-})
-
-describe('quickAddOptions', () => {
-  /** Plain raw-count shortcuts: a correction, a sitting, a long one. */
-  it('offers raw count shortcuts', () => {
-    expect(quickAddOptions().map((option) => option.count)).toEqual([10, 100, 500])
-    expect(quickAddOptions().every((option) => option.inputMode === 'count')).toBe(true)
-  })
 })
 
 describe('resolveEntryCount', () => {

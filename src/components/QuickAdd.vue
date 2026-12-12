@@ -35,7 +35,9 @@
       </template>
     </q-select>
 
+    <!-- A clicker counts repetitions, so it has nothing to say about time. -->
     <q-btn-toggle
+      v-if="!timed"
       v-model="inputMode"
       :options="modeOptions"
       no-caps
@@ -48,7 +50,15 @@
 
     <div class="row q-col-gutter-sm items-start">
       <div class="col">
+        <DurationInput
+          v-if="timed"
+          ref="amountInput"
+          v-model="amount"
+          class="ng-quickadd__amount"
+          @keyup.enter="submit"
+        />
         <q-input
+          v-else
           ref="amountInput"
           v-model.number="amount"
           outlined
@@ -101,7 +111,7 @@
           <div class="col-12 col-sm-6">
             <q-input v-model="practiceDate" outlined dense type="date" label="Practice day" />
           </div>
-          <div class="col-12 col-sm-6">
+          <div v-if="!timed" class="col-12 col-sm-6">
             <q-input
               v-model.number="durationMinutes"
               outlined
@@ -138,11 +148,11 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
+import DurationInput from './DurationInput.vue'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSettingsStore } from '../stores/settings-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
-import { quickAddOptions } from '../domain/counting.js'
-import { formatCount } from '../domain/formatting.js'
+import { formatAmount, isTimed, quickAddOptions } from '../domain/amounts.js'
 
 const props = defineProps({
   /** Fixes the component to one practice, on the detail page. */
@@ -183,7 +193,8 @@ const practiceOptions = computed(() =>
 )
 
 const selectedPractice = computed(() => practiceStore.practiceById.get(practiceId.value) || null)
-const shortcuts = quickAddOptions()
+const timed = computed(() => isTimed(selectedPractice.value))
+const shortcuts = computed(() => quickAddOptions(selectedPractice.value))
 
 /** Whether this reading would be the first in the practice's meter chain. */
 const meterIsBaseline = computed(() => {
@@ -215,6 +226,14 @@ watch(
     if (value) practiceId.value = value
   },
 )
+
+// Forty-five of one is not forty-five of the other, so nothing half-typed
+// carries across from a counted practice to a timed one or back.
+watch(timed, () => {
+  inputMode.value = 'count'
+  amount.value = null
+  durationMinutes.value = null
+})
 
 watch(
   () => settingsStore.today,
@@ -293,7 +312,9 @@ function resolvePlainCount(payload) {
 function notifyRecorded(entry) {
   if (!entry) return
   const suffix =
-    entry.inputMode === 'meter' && entry.count === 0 ? 'Baseline set' : formatCount(entry.count)
+    entry.inputMode === 'meter' && entry.count === 0
+      ? 'Baseline set'
+      : formatAmount(entry.count, selectedPractice.value)
   $q.notify({
     message: `${suffix} · ${selectedPractice.value?.name || ''}`,
     color: 'grey-9',

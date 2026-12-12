@@ -25,12 +25,14 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useQuasar } from 'quasar'
-import { VChart, chartTheme, compactCount, formatCount, tooltipStyle } from './echarts.js'
+import { VChart, chartTheme, tooltipStyle } from './echarts.js'
+import { chartScale } from './chartScale.js'
 import { startOfMonth, startOfWeek } from '../../domain/dateUtils.js'
 import { formatMediumDate, formatMonth } from '../../domain/formatting.js'
 
 const props = defineProps({
   series: { type: Array, required: true },
+  kind: { type: String, default: 'counted' },
   color: { type: String, default: '#A3543D' },
   weekStart: { type: Number, default: 1 },
   height: { type: Number, default: 260 },
@@ -39,6 +41,7 @@ const props = defineProps({
 
 const $q = useQuasar()
 const theme = computed(() => chartTheme($q.dark.isActive))
+const scale = computed(() => chartScale(props.kind))
 
 const grain = ref('day')
 const grainOptions = [
@@ -47,9 +50,10 @@ const grainOptions = [
   { label: 'Monthly', value: 'month' },
 ]
 
-/** Roll the dense daily series up to the selected grain. */
+/** Roll the dense daily series up to the selected grain, in axis values. */
 const bucketed = computed(() => {
-  if (grain.value === 'day') return props.series.map((point) => [point.date, point.count])
+  const { plot } = scale.value
+  if (grain.value === 'day') return props.series.map((point) => [point.date, plot(point.count)])
 
   const key =
     grain.value === 'week'
@@ -61,7 +65,9 @@ const bucketed = computed(() => {
     const bucket = key(point.date)
     totals.set(bucket, (totals.get(bucket) || 0) + point.count)
   }
-  return [...totals.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  return [...totals.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([date, total]) => [date, plot(total)])
 })
 
 /**
@@ -99,7 +105,7 @@ const option = computed(() => ({
             (item) =>
               `<div style="display:flex;gap:10px;justify-content:space-between">
                  <span>${item.marker} ${item.seriesName}</span>
-                 <span style="font-variant-numeric:tabular-nums">${formatCount(item.value[1])}</span>
+                 <span style="font-variant-numeric:tabular-nums">${scale.value.label(item.value[1])}</span>
                </div>`,
           )
           .join('')
@@ -118,7 +124,7 @@ const option = computed(() => ({
     min: 0,
     axisLine: { show: false },
     axisTick: { show: false },
-    axisLabel: { color: theme.value.faint, fontSize: 11, formatter: compactCount },
+    axisLabel: { color: theme.value.faint, fontSize: 11, formatter: scale.value.axis },
     splitLine: { lineStyle: { color: theme.value.grid } },
   },
   series: [

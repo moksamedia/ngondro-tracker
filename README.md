@@ -31,7 +31,9 @@ src/
   domain/            pure functions — no Vue, no Dexie, no clock
     dateUtils.js       civil-date arithmetic in UTC day-numbers
     practiceDay.js     the dayStartHour boundary
+    amounts.js         how an amount reads: a count, or hours and minutes
     counting.js        entry values, meter delta chain
+    dayTotals.js       day totals across practices, counts and minutes apart
     presets.js         lineage presets and the practice palette
     projections.js     rates, estimates, required pace, on-track, streaks
     merge.js           conflict resolution, shared with the server
@@ -247,15 +249,15 @@ notices.
 
 ### If something goes wrong
 
-| Symptom | Cause |
-| --- | --- |
-| `wrangler dev` exits saying the assets directory does not exist | `npm run build:pwa` has not been run |
-| Every remote command errors oddly | `database_id` is still the placeholder in `wrangler.toml` |
-| `/api/health` returns `503` | `SYNC_TOKEN` secret was never set |
-| `/api/health` returns `401` | Wrong token, or the `Authorization: Bearer` header is missing |
-| Settings says "Not paired with a server" | No token entered on this device |
-| Sync is on but nothing moves | Check the "Last synced" line in Settings — failures are recorded quietly there by design, never as a popup |
-| `no such table` from the API | Migrations were applied locally but not remotely, or the reverse |
+| Symptom                                                         | Cause                                                                                                      |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `wrangler dev` exits saying the assets directory does not exist | `npm run build:pwa` has not been run                                                                       |
+| Every remote command errors oddly                               | `database_id` is still the placeholder in `wrangler.toml`                                                  |
+| `/api/health` returns `503`                                     | `SYNC_TOKEN` secret was never set                                                                          |
+| `/api/health` returns `401`                                     | Wrong token, or the `Authorization: Bearer` header is missing                                              |
+| Settings says "Not paired with a server"                        | No token entered on this device                                                                            |
+| Sync is on but nothing moves                                    | Check the "Last synced" line in Settings — failures are recorded quietly there by design, never as a popup |
+| `no such table` from the API                                    | Migrations were applied locally but not remotely, or the reverse                                           |
 
 ## Backup
 

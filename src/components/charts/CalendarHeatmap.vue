@@ -13,14 +13,16 @@
 <script setup>
 import { computed } from 'vue'
 import { useQuasar } from 'quasar'
-import { VChart, chartTheme, formatCount, tooltipStyle } from './echarts.js'
+import { VChart, chartTheme, tooltipStyle } from './echarts.js'
 import { heatmapPieces, tintScale } from './colorScale.js'
 import { addDays } from '../../domain/dateUtils.js'
+import { amountUnit, formatAmount } from '../../domain/amounts.js'
 import { formatLongDate } from '../../domain/formatting.js'
 
 const props = defineProps({
-  /** Map of `YYYY-MM-DD` -> count. */
+  /** Map of `YYYY-MM-DD` -> amount, in repetitions or minutes by `kind`. */
   totals: { type: Map, required: true },
+  kind: { type: String, default: 'counted' },
   today: { type: String, required: true },
   color: { type: String, default: '#A3543D' },
   months: { type: Number, default: 12 },
@@ -53,7 +55,7 @@ const option = computed(() => {
       // the actual number lives.
       formatter: (params) => {
         const [date, count] = params.value
-        return `<div style="font-weight:500">${formatLongDate(date)}</div>${formatCount(count)} ${props.unit}`
+        return `<div style="font-weight:500">${formatLongDate(date)}</div>${formatAmount(count, props)} ${amountUnit(props)}`
       },
     },
     visualMap: {
@@ -68,7 +70,7 @@ const option = computed(() => {
       itemHeight: 12,
       itemGap: 6,
       textStyle: { color: theme.value.faint, fontSize: 11 },
-      pieces: heatmapPieces(values, palette),
+      pieces: heatmapPieces(values, palette, (value) => formatAmount(value, props)),
       outOfRange: { color: theme.value.empty },
     },
     calendar: {

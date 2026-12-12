@@ -60,7 +60,7 @@ export function quantileBuckets(values, steps = 5) {
 }
 
 /** Piecewise ranges for an ECharts visualMap, with readable labels. */
-export function heatmapPieces(values, colors) {
+export function heatmapPieces(values, colors, format = (value) => value.toLocaleString()) {
   const buckets = quantileBuckets(values, colors.length)
   if (!buckets.length) return [{ min: 1, color: colors[colors.length - 1], label: 'practised' }]
 
@@ -71,14 +71,14 @@ export function heatmapPieces(values, colors) {
       gte: lower,
       lt: upper,
       color: colors[index],
-      label: `${lower.toLocaleString()}–${(upper - 1).toLocaleString()}`,
+      label: `${format(lower)}–${format(upper - 1)}`,
     })
     lower = upper
   })
   pieces.push({
     gte: lower,
     color: colors[colors.length - 1],
-    label: `${lower.toLocaleString()}+`,
+    label: `${format(lower)}+`,
   })
   return pieces
 }

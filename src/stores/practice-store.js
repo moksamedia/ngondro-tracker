@@ -13,6 +13,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { projectPractice } from '../domain/projections.js'
 import { resolveEntryCount } from '../domain/counting.js'
+import { combinedDailyTotals as combineDailyTotals } from '../domain/dayTotals.js'
 import { toISOInstant } from '../domain/dateUtils.js'
 import { practiceDateFor } from '../domain/practiceDay.js'
 import { seedFromPreset } from '../infrastructure/db/seed.js'
@@ -120,14 +121,8 @@ export const usePracticeStore = defineStore('practice', () => {
     return totals
   })
 
-  /** Combined day totals across every practice, for the all-practice heatmap. */
-  const combinedDailyTotals = computed(() => {
-    const totals = new Map()
-    for (const entry of entries.value) {
-      totals.set(entry.practiceDate, (totals.get(entry.practiceDate) || 0) + entry.count)
-    }
-    return totals
-  })
+  /** `{ counts, minutes }` per day across every practice, for the heatmap. */
+  const combinedDailyTotals = computed(() => combineDailyTotals(entries.value, practiceById.value))
 
   const pendingChanges = computed(
     () =>

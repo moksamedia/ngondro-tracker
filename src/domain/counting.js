@@ -13,23 +13,6 @@ export const INPUT_MODES = Object.freeze(['count', 'meter'])
 export const ENTRY_KINDS = Object.freeze(['accumulation', 'correction'])
 
 /**
- * The shortcuts beside the number field.
- *
- * Spread rather than evenly spaced: a small correction, an ordinary sitting,
- * and a long one. Anything else is typed.
- */
-export const QUICK_ADD_STEPS = Object.freeze([10, 100, 500])
-
-export function quickAddOptions() {
-  return QUICK_ADD_STEPS.map((count) => ({
-    label: `+${count}`,
-    inputMode: 'count',
-    inputValue: count,
-    count,
-  }))
-}
-
-/**
  * Turn what the user typed into a signed count.
  *
  * `meter` mode needs the previous reading, which only the caller knows — see

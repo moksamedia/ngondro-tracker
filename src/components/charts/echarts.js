@@ -80,14 +80,3 @@ export function tooltipStyle(theme) {
     extraCssText: 'box-shadow: 0 2px 12px rgba(0,0,0,0.10); border-radius: 4px;',
   }
 }
-
-/** Counts get long. 111,111 is easier to read than 111111 at 11px. */
-export function formatCount(value) {
-  return Number(value || 0).toLocaleString()
-}
-
-export function compactCount(value) {
-  const number = Number(value || 0)
-  if (Math.abs(number) >= 1000) return `${Math.round(number / 100) / 10}k`
-  return String(Math.round(number))
-}

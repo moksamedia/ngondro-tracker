@@ -16,10 +16,10 @@
           </div>
 
           <div class="ng-figure ng-figure--lg q-mt-xs">
-            {{ formatCount(aggregates.displayTotal) }}
+            {{ formatAmount(aggregates.displayTotal, practice) }}
           </div>
           <div class="ng-muted ng-practice-card__target">
-            of {{ targetLabel }} {{ practice.unit }}
+            of {{ targetLabel }} {{ amountUnit(practice) }}
           </div>
 
           <div class="ng-practice-card__meta">
@@ -49,7 +49,8 @@ import { useRouter } from 'vue-router'
 import ProgressRing from './ProgressRing.vue'
 import OnTrackChip from './OnTrackChip.vue'
 import EstimateRange from './EstimateRange.vue'
-import { formatCount, formatPercent } from '../domain/formatting.js'
+import { amountUnit, formatAmount } from '../domain/amounts.js'
+import { formatPercent } from '../domain/formatting.js'
 
 const props = defineProps({
   projection: { type: Object, required: true },
@@ -65,13 +66,15 @@ const percentLabel = computed(() =>
 )
 
 const targetLabel = computed(() =>
-  aggregates.value.target === null ? 'no target' : formatCount(aggregates.value.target),
+  aggregates.value.target === null
+    ? 'no target'
+    : formatAmount(aggregates.value.target, practice.value),
 )
 
 const remainingLabel = computed(() => {
   if (aggregates.value.target === null) return 'No target set'
   if (aggregates.value.remaining <= 0) return 'Target reached'
-  return `${formatCount(aggregates.value.remaining)} remaining`
+  return `${formatAmount(aggregates.value.remaining, practice.value)} remaining`
 })
 
 function open() {

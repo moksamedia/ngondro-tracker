@@ -10,7 +10,24 @@
       <q-card-section class="q-pt-none">
         <q-input v-model="form.name" outlined dense label="Name" autofocus />
 
-        <div class="row q-col-gutter-sm q-mt-xs">
+        <div class="ng-label q-mt-md q-mb-xs">Measured by</div>
+        <q-btn-toggle
+          :model-value="form.kind"
+          :options="kindOptions"
+          :disable="kindLocked"
+          no-caps
+          unelevated
+          dense
+          spread
+          toggle-color="primary"
+          class="ng-quickadd__modes"
+          @update:model-value="changeKind"
+        />
+        <div v-if="kindLocked" class="ng-faint ng-practice-form__locked">
+          Fixed now that something is recorded: a count cannot be reread as minutes.
+        </div>
+
+        <div v-if="!timed" class="row q-col-gutter-sm q-mt-sm">
           <div class="col-12">
             <q-select
               v-model="form.unit"
@@ -29,7 +46,9 @@
 
         <div class="row q-col-gutter-sm q-mt-sm">
           <div class="col-12 col-sm-6">
+            <DurationInput v-if="timed" v-model="form.targetCount" label="Target" />
             <q-input
+              v-else
               v-model.number="form.targetCount"
               outlined
               dense
@@ -39,7 +58,14 @@
             />
           </div>
           <div class="col-12 col-sm-6">
+            <DurationInput
+              v-if="timed"
+              v-model="form.openingBalance"
+              label="Opening balance"
+              hint="Time before tracking"
+            />
             <q-input
+              v-else
               v-model.number="form.openingBalance"
               outlined
               dense
@@ -119,9 +145,11 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import DurationInput from './DurationInput.vue'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSettingsStore } from '../stores/settings-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
+import { COUNTED, isTimed, TIMED, TIMED_UNIT } from '../domain/amounts.js'
 import { COMMON_UNITS, nextColor, PRACTICE_COLORS } from '../domain/presets.js'
 
 const props = defineProps({
@@ -139,6 +167,11 @@ const saving = ref(false)
 const colors = PRACTICE_COLORS
 const units = ref([...COMMON_UNITS])
 
+const kindOptions = [
+  { label: 'Count', value: COUNTED },
+  { label: 'Time', value: TIMED },
+]
+
 const statuses = [
   { label: 'Planned', value: 'planned' },
   { label: 'Active', value: 'active' },
@@ -155,6 +188,7 @@ const open = computed({
 const blank = () => ({
   name: '',
   description: '',
+  kind: COUNTED,
   unit: 'repetitions',
   targetCount: settingsStore.values.defaultTargetCount,
   openingBalance: 0,
@@ -164,6 +198,32 @@ const blank = () => ({
 })
 
 const form = ref(blank())
+
+const timed = computed(() => isTimed(form.value))
+
+/**
+ * Amounts are bare numbers, so switching the measure of a practice that has
+ * any would turn 108 prostrations into 108 minutes. Read from the saved
+ * practice, not the form: clearing a field must not unlock it.
+ */
+const kindLocked = computed(() => {
+  const saved = props.practice
+  if (!saved) return false
+  return (
+    Boolean(saved.openingBalance) ||
+    practiceStore.activeGoalByPractice.has(saved.id) ||
+    (practiceStore.entriesByPractice.get(saved.id) || []).length > 0
+  )
+})
+
+function changeKind(kind) {
+  if (kind === form.value.kind) return
+  form.value.kind = kind
+  form.value.unit = kind === TIMED ? TIMED_UNIT : 'repetitions'
+  // The default target is a number of repetitions and means nothing as time.
+  form.value.targetCount = kind === TIMED ? null : settingsStore.values.defaultTargetCount
+  form.value.openingBalance = 0
+}
 
 watch(
   () => [props.modelValue, props.practice],
@@ -187,6 +247,7 @@ async function save() {
     const payload = {
       name: form.value.name,
       description: form.value.description || '',
+      kind: form.value.kind || COUNTED,
       unit: form.value.unit || 'repetitions',
       targetCount: form.value.targetCount || null,
       openingBalance: Math.trunc(Number(form.value.openingBalance) || 0),
@@ -235,6 +296,12 @@ async function save() {
 .ng-practice-form__color--on {
   border-color: var(--ng-ink);
   box-shadow: inset 0 0 0 2px var(--ng-paper-raised);
+}
+
+.ng-practice-form__locked {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  margin-top: 4px;
 }
 
 @media (max-width: 599px) {

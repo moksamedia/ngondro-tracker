@@ -26,7 +26,7 @@ let counter = 0
 
 export const ChartStub = {
   name: 'ChartStub',
-  props: ['option', 'series', 'projection', 'totals', 'today', 'color', 'height'],
+  props: ['option', 'series', 'kind', 'projection', 'totals', 'today', 'color', 'height'],
   template: '<div class="chart-stub" />',
 }
 

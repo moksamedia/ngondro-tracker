@@ -10,6 +10,7 @@
 
       <q-card-section class="q-pt-none">
         <q-btn-toggle
+          v-if="!timed"
           v-model="form.inputMode"
           :options="modeOptions"
           no-caps
@@ -23,7 +24,9 @@
 
         <div class="row q-col-gutter-sm">
           <div class="col-12 col-sm-6">
+            <DurationInput v-if="timed" v-model="form.inputValue" />
             <q-input
+              v-else
               v-model.number="form.inputValue"
               outlined
               dense
@@ -39,7 +42,7 @@
         </div>
 
         <div class="row q-col-gutter-sm q-mt-xs">
-          <div class="col-12 col-sm-6">
+          <div v-if="!timed" class="col-12 col-sm-6">
             <q-input
               v-model.number="form.durationMinutes"
               outlined
@@ -96,9 +99,11 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import DurationInput from './DurationInput.vue'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSettingsStore } from '../stores/settings-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
+import { isTimed } from '../domain/amounts.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -113,6 +118,7 @@ const settingsStore = useSettingsStore()
 const syncStore = useSyncStore()
 
 const saving = ref(false)
+const timed = computed(() => isTimed(props.practice))
 
 const open = computed({
   get: () => props.modelValue,

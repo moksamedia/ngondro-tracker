@@ -10,7 +10,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useQuasar } from 'quasar'
-import { VChart, chartTheme, compactCount, formatCount, tooltipStyle } from './echarts.js'
+import { VChart, chartTheme, tooltipStyle } from './echarts.js'
+import { chartScale } from './chartScale.js'
 import { formatMediumDate } from '../../domain/formatting.js'
 
 const props = defineProps({
@@ -21,6 +22,7 @@ const props = defineProps({
 
 const $q = useQuasar()
 const theme = computed(() => chartTheme($q.dark.isActive))
+const scale = computed(() => chartScale(props.projection.practice.kind))
 
 const actual = computed(() => {
   let running = props.projection.aggregates.openingBalance
@@ -28,7 +30,7 @@ const actual = computed(() => {
     .filter((point) => point.date <= props.today)
     .map((point) => {
       running += point.count
-      return [point.date, Math.max(0, running)]
+      return [point.date, scale.value.plot(Math.max(0, running))]
     })
 })
 
@@ -37,13 +39,14 @@ const required = computed(() => {
   if (!onTrack || !aggregates.target) return []
   return [
     [onTrack.planStart, 0],
-    [onTrack.targetDate, aggregates.target],
+    [onTrack.targetDate, scale.value.plot(aggregates.target)],
   ]
 })
 
 const option = computed(() => {
   const { practice, aggregates } = props.projection
-  const target = aggregates.target
+  const { plot, axis, label } = scale.value
+  const target = aggregates.target ? plot(aggregates.target) : null
 
   return {
     grid: { top: 16, left: 8, right: 20, bottom: 40, containLabel: true },
@@ -60,7 +63,7 @@ const option = computed(() => {
               (item) =>
                 `<div style="display:flex;gap:10px;justify-content:space-between">
                    <span>${item.marker} ${item.seriesName}</span>
-                   <span style="font-variant-numeric:tabular-nums">${formatCount(item.value[1])}</span>
+                   <span style="font-variant-numeric:tabular-nums">${label(item.value[1])}</span>
                  </div>`,
             )
             .join('')
@@ -84,10 +87,10 @@ const option = computed(() => {
     yAxis: {
       type: 'value',
       min: 0,
-      max: target ? Math.max(target, aggregates.displayTotal) : null,
+      max: target ? Math.max(target, plot(aggregates.displayTotal)) : null,
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: theme.value.faint, fontSize: 11, formatter: compactCount },
+      axisLabel: { color: theme.value.faint, fontSize: 11, formatter: axis },
       splitLine: { lineStyle: { color: theme.value.grid } },
     },
     series: [
@@ -106,7 +109,7 @@ const option = computed(() => {
               symbol: 'none',
               lineStyle: { color: theme.value.axis, type: 'solid', width: 1 },
               label: {
-                formatter: `Target ${formatCount(target)}`,
+                formatter: `Target ${label(target)}`,
                 color: theme.value.faint,
                 fontSize: 11,
                 position: 'insideEndTop',

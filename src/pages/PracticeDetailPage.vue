@@ -65,6 +65,7 @@
             <h2 class="ng-section-title">Sessions</h2>
             <DailyBarsChart
               :series="aggregates.series"
+              :kind="practice.kind"
               :color="practice.color"
               :week-start="settingsStore.weekStartIndex"
               :height="250"
@@ -75,6 +76,7 @@
             <h2 class="ng-section-title">Last twelve months</h2>
             <CalendarHeatmap
               :totals="aggregates.byDate"
+              :kind="practice.kind"
               :today="today"
               :color="practice.color"
               :unit="practice.unit"

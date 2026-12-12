@@ -278,8 +278,17 @@ describe('goals as history', () => {
    * without sorting at the call site. */
   it('returns history newest first', async () => {
     const practice = await repos.practices.create(practiceInput())
-    await repos.goals.create({ practiceId: practice.id, targetDate: '2026-06-01' })
-    await repos.goals.create({ practiceId: practice.id, targetDate: '2026-09-01' })
+    // Fixed times: two goals made in the same millisecond have no order.
+    await repos.goals.create({
+      practiceId: practice.id,
+      targetDate: '2026-06-01',
+      createdAt: '2025-01-01T00:00:00.000Z',
+    })
+    await repos.goals.create({
+      practiceId: practice.id,
+      targetDate: '2026-09-01',
+      createdAt: '2025-02-01T00:00:00.000Z',
+    })
     const history = await repos.goals.listByPractice(practice.id)
     expect(history[0].targetDate).toBe('2026-09-01')
   })
