@@ -12,6 +12,7 @@
             label="Seed from a preset"
             :to="{ name: 'overview' }"
           />
+          <q-btn flat no-caps color="primary" label="Add a level" @click="levelOpen = true" />
           <q-btn unelevated color="primary" no-caps icon="add" label="Add practice" @click="add" />
         </div>
       </div>
@@ -68,11 +69,15 @@
                 </router-link>
               </td>
               <td class="text-right ng-tnum">{{ progressFor(practice) }}</td>
-              <td class="text-right ng-tnum">{{ formatCount(practice.targetCount) }}</td>
-              <td class="text-right ng-tnum ng-faint">
-                {{ practice.openingBalance ? formatCount(practice.openingBalance) : '—' }}
+              <td class="text-right ng-tnum">
+                {{ practice.targetCount ? formatAmount(practice.targetCount, practice) : '—' }}
               </td>
-              <td class="ng-faint">{{ practice.unit }}</td>
+              <td class="text-right ng-tnum ng-faint">
+                {{
+                  practice.openingBalance ? formatAmount(practice.openingBalance, practice) : '—'
+                }}
+              </td>
+              <td class="ng-faint">{{ unitFor(practice) }}</td>
               <td>
                 <span class="ng-chip">{{ practice.status }}</span>
               </td>
@@ -92,6 +97,7 @@
       </p>
 
       <PracticeForm v-model="formOpen" :practice="selected" />
+      <LevelDialog v-model="levelOpen" />
     </div>
   </q-page>
 </template>
@@ -100,13 +106,16 @@
 import { computed, ref } from 'vue'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSyncStore } from '../stores/sync-store.js'
+import LevelDialog from '../components/LevelDialog.vue'
 import PracticeForm from '../components/PracticeForm.vue'
-import { formatCount, formatPercent } from '../domain/formatting.js'
+import { amountUnit, formatAmount, isTimed } from '../domain/amounts.js'
+import { formatPercent } from '../domain/formatting.js'
 
 const practiceStore = usePracticeStore()
 const syncStore = useSyncStore()
 
 const formOpen = ref(false)
+const levelOpen = ref(false)
 const selected = ref(null)
 
 const practices = computed(() => practiceStore.practices)
@@ -115,8 +124,13 @@ function progressFor(practice) {
   const projection = practiceStore.projectionFor(practice.id)
   if (!projection) return '—'
   const { displayTotal, target, percent } = projection.aggregates
-  if (target === null) return formatCount(displayTotal)
-  return `${formatCount(displayTotal)} · ${formatPercent(percent, { decimals: 0 })}`
+  if (target === null) return formatAmount(displayTotal, practice)
+  return `${formatAmount(displayTotal, practice)} · ${formatPercent(percent, { decimals: 0 })}`
+}
+
+/** Time carries its unit in the figure, so the column names the kind instead. */
+function unitFor(practice) {
+  return isTimed(practice) ? 'time' : amountUnit(practice)
 }
 
 function add() {
@@ -162,6 +176,10 @@ async function move(index, direction) {
   }
   th.text-right {
     text-align: right;
+  }
+
+  td.ng-tnum {
+    white-space: nowrap;
   }
 
   td {
