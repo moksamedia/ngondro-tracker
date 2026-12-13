@@ -87,6 +87,38 @@ describe('a cycle that does not finish', () => {
     expect(state.lastSyncAt).toBe(null)
   })
 
+  /**
+   * A damaged backup can hold an entry with no date. The server cannot store
+   * it, but it must not stop this device from sending and receiving the rest.
+   */
+  it('syncs everything else around a row the server cannot store', async () => {
+    const other = await createDevice('b')
+    await other.repos.practices.create(practiceInput({ name: 'From B' }))
+    await other.client.cycle()
+
+    const device = await createDevice('a')
+    const practice = await device.repos.practices.create(practiceInput({ name: 'From A' }))
+    const whole = { id: 'whole', practiceId: practice.id, practiceDate: '2025-01-05', count: 108 }
+    await device.db.entries.bulkPut([
+      stampNew(whole),
+      stampNew({ ...whole, id: 'damaged', practiceDate: null }),
+    ])
+
+    const result = await device.client.cycle()
+    expect(result).toMatchObject({
+      ok: false,
+      reason: 'incomplete',
+      message: '1 change was not accepted and will be sent again',
+      push: { applied: 2, leftBehind: 1 },
+    })
+    const names = (await device.repos.practices.all()).map((row) => row.name).sort()
+    expect(names).toEqual(['From A', 'From B'])
+    expect(await device.client.pendingCount()).toBe(1)
+
+    await other.client.cycle()
+    expect((await other.db.entries.toArray()).map((row) => row.id)).toEqual(['whole'])
+  })
+
   /** The row was replaced, so the notice is owed whatever happens next. */
   it('keeps the notice of a replaced row when the pull then fails', async () => {
     const first = await createDevice('a')

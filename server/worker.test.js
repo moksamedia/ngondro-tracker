@@ -490,6 +490,32 @@ describe('payload hygiene', () => {
   })
 
   /**
+   * An entry or goal with no practice, or an entry with no date, has no default
+   * to fall back on. It is passed over, and the rows beside it are stored.
+   */
+  it('skips rows the database would refuse and stores the rest', async () => {
+    const { seq, applied, conflicts } = await push({
+      practices: [practiceRow()],
+      entries: [
+        entryRow('no-practice', { practiceId: null }),
+        entryRow('no-date', { practiceDate: undefined }),
+        entryRow('whole'),
+      ],
+      goals: [
+        {
+          id: 'no-practice',
+          createdAt: practiceRow().createdAt,
+          updatedAt: practiceRow().updatedAt,
+        },
+      ],
+    })
+    expect({ seq, applied, conflicts }).toEqual({ seq: 1, applied: ['p1', 'whole'], conflicts: [] })
+    const stored = await pull(0)
+    expect(stored.entries.map((row) => row.id)).toEqual(['whole'])
+    expect(stored.goals).toEqual([])
+  })
+
+  /**
    * A row from an old backup can lack a field the database requires. It takes
    * the column's default; failing would take every other row down with it.
    */
