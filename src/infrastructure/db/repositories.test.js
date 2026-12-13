@@ -201,8 +201,9 @@ describe('meter chain reconciliation', () => {
 
   /**
    * The specification case, at the persistence layer: a back-dated reading
-   * must reflow every delta after it, and the corrected rows must be marked
-   * dirty so the new counts replicate.
+   * must reflow every delta after it. The corrected rows are not marked
+   * unsent: each device works the counts out for itself, and sending them let
+   * two devices overwrite each other's.
    */
   it('reflows downstream deltas when a reading is back-dated in', async () => {
     const practice = await repos.practices.create(practiceInput())
@@ -217,7 +218,8 @@ describe('meter chain reconciliation', () => {
 
     const reflowed = await repos.entries.get(last.id)
     expect(reflowed.count).toBe(400)
-    expect(reflowed.dirty).toBe(1)
+    expect(reflowed.dirty).toBe(0)
+    expect(reflowed.updatedAt).toBe(last.updatedAt)
   })
 
   /** Editing a reading reflows the chain too. */
@@ -242,6 +244,21 @@ describe('meter chain reconciliation', () => {
 
     await repos.entries.remove(middle.id)
     expect((await repos.entries.get(last.id)).count).toBe(700)
+  })
+
+  /** An entry moved to another practice is counted there, and no longer here. */
+  it('reflows both practices when a reading moves between them', async () => {
+    const from = await repos.practices.create(practiceInput())
+    const to = await repos.practices.create(practiceInput({ name: 'Mandala' }))
+    await repos.entries.create(meterEntry(from.id, '2025-01-01', 100))
+    const moved = await repos.entries.create(meterEntry(from.id, '2025-01-02', 150))
+    await repos.entries.create(meterEntry(from.id, '2025-01-03', 170))
+
+    await repos.entries.update(moved.id, { practiceId: to.id })
+
+    const counts = async (id) => (await repos.entries.listByPractice(id)).map((row) => row.count)
+    expect(await counts(from.id)).toEqual([0, 70])
+    expect(await counts(to.id)).toEqual([0])
   })
 
   /** A practice with no meter entries is untouched by the reconciliation. */
@@ -306,6 +323,84 @@ describe('goals as history', () => {
     })
     const history = await repos.goals.listByPractice(practice.id)
     expect(history[0].targetDate).toBe('2026-09-01')
+  })
+})
+
+describe('several goals marked active', () => {
+  /** As a sync leaves them: each device superseded only the goals it knew. */
+  const goal = (id, practiceId, createdAt, overrides = {}) => ({
+    id,
+    practiceId,
+    targetDate: `goal ${id}`,
+    targetCount: null,
+    rationale: '',
+    active: 1,
+    supersededAt: null,
+    createdAt,
+    updatedAt: createdAt,
+    deletedAt: null,
+    serverSeq: 1,
+    dirty: 0,
+    ...overrides,
+  })
+  const JUNE = '2025-06-01T00:00:00.000Z'
+  const JULY = '2025-07-01T00:00:00.000Z'
+
+  /** Every read agrees on the newest; the rest read as superseded by it. */
+  it('reads the one created last as the goal', async () => {
+    await db.goals.bulkPut([goal('b', 'p1', JULY), goal('a', 'p1', JUNE), goal('c', 'p2', JUNE)])
+
+    expect((await repos.goals.activeFor('p1')).id).toBe('b')
+    expect((await repos.goals.allActive()).map((row) => row.id).sort()).toEqual(['b', 'c'])
+    const [, older] = await repos.goals.listByPractice('p1')
+    expect(older).toMatchObject({ id: 'a', active: 0, supersededAt: JULY })
+  })
+
+  /** Worked out on reading. Writing it back would be one more thing to sync. */
+  it('does not change the stored rows', async () => {
+    await db.goals.bulkPut([goal('a', 'p1', JUNE), goal('b', 'p1', JULY)])
+    await repos.goals.listByPractice('p1')
+    await repos.goals.allActive()
+    expect(await db.goals.get('a')).toMatchObject({ active: 1, supersededAt: null, dirty: 0 })
+  })
+
+  /** A tie has to fall the same way on every device. */
+  it('settles two goals created in the same instant by id', async () => {
+    await db.goals.bulkPut([goal('b', 'p1', JUNE), goal('a', 'p1', JUNE)])
+    expect((await repos.goals.activeFor('p1')).id).toBe('a')
+  })
+
+  /** The next goal set supersedes every one of them, for good. */
+  it('supersedes them all when a new goal is set', async () => {
+    await db.goals.bulkPut([goal('a', 'p1', JUNE), goal('b', 'p1', JULY)])
+    await repos.goals.create({ practiceId: 'p1', targetDate: '2027-01-01' })
+    const stored = await db.goals.where('practiceId').equals('p1').toArray()
+    expect(stored.filter((row) => row.active === 1)).toHaveLength(1)
+  })
+
+  /**
+   * On one device, deleting the goal leaves none: the goals before it were
+   * superseded when it was set. Setting them apart must not change that.
+   */
+  it('leaves none active when the goal is deleted', async () => {
+    await db.goals.bulkPut([goal('a', 'p1', JUNE), goal('b', 'p1', JULY), goal('c', 'p2', JUNE)])
+    const [, before] = await repos.goals.listByPractice('p1')
+
+    expect(await repos.goals.remove('b')).toMatchObject({ id: 'b', deletedAt: expect.any(String) })
+    expect(await repos.goals.activeFor('p1')).toBe(null)
+    expect(await db.goals.get('a')).toMatchObject({ active: 0, supersededAt: JULY, dirty: 1 })
+    const [after] = await repos.goals.listByPractice('p1')
+    expect(after.supersededAt).toBe(before.supersededAt)
+
+    expect((await repos.goals.activeFor('p2')).id).toBe('c')
+  })
+
+  /** Tidying the history is not a change of plan. */
+  it('keeps the goal when an older one is deleted', async () => {
+    await db.goals.bulkPut([goal('a', 'p1', JUNE), goal('b', 'p1', JULY)])
+    await repos.goals.remove('a')
+    expect((await repos.goals.activeFor('p1')).id).toBe('b')
+    expect(await db.goals.get('b')).toMatchObject({ active: 1, dirty: 0 })
   })
 })
 

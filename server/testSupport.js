@@ -35,8 +35,14 @@ export function createTestD1(migrations = ['0001_init.sql']) {
       async run() {
         return { success: true, meta: sqlite.prepare(sql).run(...bound) }
       },
+      /** One statement's result inside a batch, shaped as D1 reports it. */
       execSync() {
-        sqlite.prepare(sql).run(...bound)
+        const prepared = sqlite.prepare(sql)
+        if (/^\s*SELECT/i.test(sql)) {
+          return { success: true, results: prepared.all(...bound), meta: { changes: 0 } }
+        }
+        const { changes } = prepared.run(...bound)
+        return { success: true, results: [], meta: { changes } }
       },
     }
     return statement
@@ -48,13 +54,13 @@ export function createTestD1(migrations = ['0001_init.sql']) {
     async batch(statements) {
       sqlite.exec('BEGIN')
       try {
-        for (const statement of statements) statement.execSync()
+        const results = statements.map((statement) => statement.execSync())
         sqlite.exec('COMMIT')
+        return results
       } catch (error) {
         sqlite.exec('ROLLBACK')
         throw error
       }
-      return statements.map(() => ({ success: true }))
     },
     close() {
       sqlite.close()

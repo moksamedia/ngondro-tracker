@@ -20,7 +20,8 @@ export const useSyncStore = defineStore('sync', () => {
   let _client = null
   let _debounce = null
   let _timer = null
-  let _running = false
+  /** The cycle under way, or null. */
+  let _running = null
 
   const state = ref({ ...DEFAULT_SYNC_STATE })
   const syncing = ref(false)
@@ -61,19 +62,27 @@ export const useSyncStore = defineStore('sync', () => {
 
   async function runCycle(reason = 'manual') {
     if (!_client || _running) return null
-    _running = true
+    _running = cycleAndReload(reason)
+    try {
+      return await _running
+    } finally {
+      _running = null
+    }
+  }
+
+  async function cycleAndReload(reason) {
     syncing.value = true
     try {
       const result = await _client.cycle()
       lastResult.value = { ...result, reason }
       state.value = await _repos.syncState.all()
       await refreshPending()
-      if (result.ok && (result.pull?.merged || result.push?.conflicts)) {
+      // Also after a failure: an earlier batch or page may already have landed.
+      if (result.pull?.merged || result.push?.conflicts) {
         await usePracticeStore().loadAll()
       }
       return result
     } finally {
-      _running = false
       syncing.value = false
     }
   }
@@ -95,12 +104,25 @@ export const useSyncStore = defineStore('sync', () => {
     state.value = await _repos.syncState.all()
   }
 
-  /** Used after restoring a snapshot: everything re-pushes as a fresh write. */
+  /**
+   * Mark every row unsent, for a server that has lost some of them.
+   *
+   * Syncs first, and does nothing unless the server answered. Marking a row
+   * also drops the number that says which version it is, so a row another
+   * device has changed since would go out as a rival to that change, and an
+   * old deletion would win. Returns whether the rows were marked.
+   */
   async function resetMarkers() {
-    if (!_client) return
+    if (!_client) return false
+    // A cycle already running may have pulled before the latest change arrived.
+    while (_running) await _running.catch(() => {})
+    const result = await runCycle('resend')
+    if (!result?.ok && result?.reason !== 'incomplete') return false
+
     await _client.resetSyncMarkers()
     state.value = await _repos.syncState.all()
     await refreshPending()
+    return true
   }
 
   const lastSyncedLabel = computed(() => {

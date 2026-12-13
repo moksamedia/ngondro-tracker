@@ -6,6 +6,14 @@
       practice afterwards — names, counts and units are all editable, and you can add or remove
       practices at any time.
     </p>
+    <p class="ng-muted ng-firstrun__lede">
+      Already keeping a record on another device?
+      <router-link class="text-primary" :to="{ name: 'settings' }"
+        >Pair this one in Settings</router-link
+      >
+      first and your practices will arrive. Starting from a preset on both gives you every practice
+      twice.
+    </p>
 
     <div class="row q-col-gutter-md q-mt-sm">
       <div v-for="preset in presets" :key="preset.id" class="col-12 col-sm-6 col-lg-3">

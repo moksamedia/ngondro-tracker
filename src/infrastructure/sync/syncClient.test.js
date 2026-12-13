@@ -10,70 +10,23 @@
  */
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import worker from '../../../server/index.js'
-import { createTestD1, createTestFetch } from '../../../server/testSupport.js'
-import { createDatabase } from '../db/db.js'
-import { createRepositories } from '../db/repositories.js'
+import { createSyncHarness, practiceInput, snapshot, TOKEN } from '../../test/syncHarness.js'
 import { createSyncClient } from './syncClient.js'
 
-const TOKEN = 'test-token-0123456789'
-
-let server
+let harness
+let createDevice
 let serverFetch
-let devices = []
-let counter = 0
-
-/** A device: its own database, repositories and sync client. */
-async function createDevice(name) {
-  const db = createDatabase(`ngondro-${name}-${Date.now()}-${counter++}`)
-  const repos = createRepositories(db)
-  const client = createSyncClient({ db, syncStateRepo: repos.syncState, fetchImpl: serverFetch })
-  await repos.syncState.setMany({ serverUrl: '', token: TOKEN, enabled: true })
-  const device = { name, db, repos, client }
-  devices.push(device)
-  return device
-}
+let pullRaw
 
 beforeEach(() => {
-  server = createTestD1()
-  serverFetch = createTestFetch(worker, { DB: server, SYNC_TOKEN: TOKEN })
-  devices = []
+  harness = createSyncHarness()
+  ;({ createDevice, serverFetch, pullRaw } = harness)
 })
 
 afterEach(async () => {
-  for (const device of devices) await device.db.delete()
-  server.close()
+  await harness.close()
   vi.restoreAllMocks()
 })
-
-const practiceInput = (overrides = {}) => ({
-  name: 'Prostrations & Refuge',
-  unit: 'prostrations',
-  targetCount: 111111,
-  status: 'active',
-  startedOn: '2025-01-01',
-  ...overrides,
-})
-
-/** The server's own view, for asserting what it actually stored. */
-async function pullRaw() {
-  const response = await serverFetch('/api/changes?since=0', {
-    headers: { Authorization: `Bearer ${TOKEN}` },
-  })
-  return response.json()
-}
-
-/** Everything a device holds, ignoring bookkeeping that is local by design. */
-async function snapshot(device) {
-  const shape = {}
-  for (const table of ['practices', 'entries', 'goals']) {
-    const rows = await device.db[table].toArray()
-    shape[table] = rows
-      .map(({ dirty, serverSeq, ...row }) => row)
-      .sort((a, b) => a.id.localeCompare(b.id))
-  }
-  return shape
-}
 
 describe('a single device', () => {
   /** Local writes are pushed and come back marked clean. */
@@ -186,14 +139,6 @@ describe('a single device', () => {
 })
 
 describe('writes made while a push is in flight', () => {
-  /** A fetch that takes long enough for the user to keep working during it. */
-  function slowFetch(delayMs = 120) {
-    return async (url, init) => {
-      await new Promise((resolve) => setTimeout(resolve, delayMs))
-      return serverFetch(url, init)
-    }
-  }
-
   /**
    * Quick add is the most-used control in the application and sync runs on a
    * debounce without blocking it, so editing a row while its own push is in
@@ -203,23 +148,24 @@ describe('writes made while a push is in flight', () => {
    */
   it('does not overwrite an edit made during the push', async () => {
     const device = await createDevice('a')
-    const slow = createSyncClient({
-      db: device.db,
-      syncStateRepo: device.repos.syncState,
-      fetchImpl: slowFetch(),
-    })
-
     const practice = await device.repos.practices.create(practiceInput({ name: 'Original' }))
-    const cycling = slow.cycle()
-    await new Promise((resolve) => setTimeout(resolve, 30))
-    await device.repos.practices.update(practice.id, { name: 'Edited mid-flight' })
-    const result = await cycling
+    const editing = harness.clientOver(device, async (url, init) => {
+      const response = await serverFetch(url, init)
+      if (init.method === 'POST') {
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        await device.repos.practices.update(practice.id, { name: 'Edited mid-flight' })
+      }
+      return response
+    })
+    const result = await editing.cycle()
 
     const local = await device.db.practices.get(practice.id)
     expect(local.name).toBe('Edited mid-flight')
     // ...and it is still dirty, so the next cycle actually sends it.
     expect(local.dirty).toBe(1)
     expect(result.push.deferred).toBe(1)
+    // It follows from the version the server has just numbered, and says so.
+    expect(local.serverSeq).toBe(1)
 
     await device.client.cycle()
     expect(await device.client.pendingCount()).toBe(0)

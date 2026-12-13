@@ -274,6 +274,75 @@ describe('import', () => {
     expect(await repos.entries.listAll()).toHaveLength(2)
   })
 
+  /**
+   * The server accepts a restored row over its own deletion only if the row
+   * still carries the number this device last saw for it. The number in the
+   * backup is older, and the time in it is older than the deletion.
+   */
+  it('keeps the number this device holds, and the time now, on a chosen row', async () => {
+    const practice = await seed()
+    const snapshot = await exportSnapshot(db)
+    await repos.practices.remove(practice.id)
+    await db.practices.update(practice.id, { serverSeq: 9, dirty: 0 })
+    const before = new Date().toISOString()
+
+    await applyImport(db, snapshot, { strategy: 'replace' })
+
+    const restored = await db.practices.get(practice.id)
+    expect(restored).toMatchObject({ deletedAt: null, serverSeq: 9, dirty: 1 })
+    expect(restored.updatedAt >= before).toBe(true)
+  })
+
+  /** The same when the backup wins by being newer rather than by choice. */
+  it('keeps the number on a row the backup has newer', async () => {
+    const practice = await seed()
+    const snapshot = await exportSnapshot(db)
+    snapshot.practices[0] = {
+      ...snapshot.practices[0],
+      updatedAt: '2099-01-01T00:00:00.000Z',
+      serverSeq: 2,
+    }
+    await db.practices.update(practice.id, { serverSeq: 9, dirty: 0 })
+
+    await applyImport(db, snapshot)
+    expect(await db.practices.get(practice.id)).toMatchObject({ serverSeq: 9, dirty: 1 })
+  })
+
+  /** A number saved by another device says nothing about what this one saw. */
+  it('drops the saved number on a row new to this device', async () => {
+    await seed()
+    const snapshot = await exportSnapshot(db)
+    for (const row of snapshot.entries) row.serverSeq = 41
+
+    const restored = createDatabase(`ngondro-restore-${Date.now()}-${counter++}`)
+    await applyImport(restored, snapshot)
+    expect((await restored.entries.toArray()).map((row) => row.serverSeq)).toEqual([null, null])
+    await restored.delete()
+  })
+
+  /** A backup reading slots in among the ones here, and moves their counts. */
+  it('recalculates clicker counts around an imported reading', async () => {
+    const practice = await repos.practices.create({ name: 'Prostrations' })
+    const reading = (practiceDate, meterReading) =>
+      repos.entries.create({
+        practiceId: practice.id,
+        practiceDate,
+        inputMode: 'meter',
+        inputValue: meterReading,
+        meterReading,
+      })
+    await reading('2025-01-01', 100)
+    const middle = await reading('2025-01-02', 150)
+    const snapshot = await exportSnapshot(db)
+    await db.entries.delete(middle.id)
+    const last = await reading('2025-01-03', 170)
+    expect(last.count).toBe(70)
+
+    await applyImport(db, snapshot)
+    const counts = (await repos.entries.listByPractice(practice.id)).map((row) => row.count)
+    expect(counts).toEqual([0, 50, 20])
+  })
+
   /** An ordinary conflict is not a resurrection and is not counted as one. */
   it('does not count an ordinary newer-here row as a resurrection', async () => {
     const practice = await seed()
