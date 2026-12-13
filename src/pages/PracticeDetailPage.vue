@@ -115,19 +115,6 @@
         <EntriesTable :practice="practice" :entries="entries" />
       </section>
 
-      <div class="ng-detail__danger">
-        <q-btn
-          flat
-          dense
-          no-caps
-          size="sm"
-          color="negative"
-          icon="delete_outline"
-          label="Delete this practice"
-          @click="confirmDelete"
-        />
-      </div>
-
       <PracticeForm v-model="editing" :practice="practice" />
     </div>
   </q-page>
@@ -135,11 +122,9 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSettingsStore } from '../stores/settings-store.js'
-import { useSyncStore } from '../stores/sync-store.js'
 import ProgressRing from '../components/ProgressRing.vue'
 import OnTrackChip from '../components/OnTrackChip.vue'
 import EstimateRange from '../components/EstimateRange.vue'
@@ -158,11 +143,9 @@ const props = defineProps({
   id: { type: String, required: true },
 })
 
-const $q = useQuasar()
 const router = useRouter()
 const practiceStore = usePracticeStore()
 const settingsStore = useSettingsStore()
-const syncStore = useSyncStore()
 
 const editing = ref(false)
 const goalHistory = ref([])
@@ -191,21 +174,14 @@ async function loadGoals() {
 onMounted(loadGoals)
 watch(() => props.id, loadGoals)
 
-function confirmDelete() {
-  $q.dialog({
-    title: 'Delete this practice?',
-    message:
-      `${entries.value.length} ${entries.value.length === 1 ? 'entry' : 'entries'} will be removed with it. ` +
-      'Nothing is erased outright — the record is kept as deleted, so a backup taken ' +
-      'before now can still restore it.',
-    ok: { label: 'Delete', color: 'negative', unelevated: true, noCaps: true },
-    cancel: { label: 'Keep', flat: true, noCaps: true },
-  }).onOk(async () => {
-    await practiceStore.deletePractice(props.id)
-    syncStore.requestSync('write')
-    router.push({ name: 'overview' })
-  })
-}
+/**
+ * Deleting is offered in the edit dialog, which is removed with the practice
+ * before it can say so. The practice going while it is being edited is the
+ * sign, whichever device deleted it.
+ */
+watch(practice, (now, before) => {
+  if (before && !now && editing.value) router.replace({ name: 'overview' })
+})
 </script>
 
 <style lang="scss">
@@ -251,12 +227,6 @@ function confirmDelete() {
   min-width: 250px;
   padding-left: 24px;
   border-left: 1px solid var(--ng-rule);
-}
-
-.ng-detail__danger {
-  margin-top: 28px;
-  padding-top: 14px;
-  border-top: 1px solid var(--ng-rule);
 }
 
 // Beside the name, the estimate's sentence would take the width and leave the

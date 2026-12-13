@@ -127,7 +127,17 @@
         </p>
       </q-card-section>
 
-      <q-card-actions align="right" class="q-px-md q-pb-md">
+      <q-card-actions class="q-px-md q-pb-md">
+        <q-btn
+          v-if="practice"
+          flat
+          no-caps
+          color="negative"
+          icon="delete_outline"
+          label="Delete practice"
+          @click="confirmingDelete = true"
+        />
+        <q-space />
         <q-btn flat no-caps label="Cancel" @click="open = false" />
         <q-btn
           unelevated
@@ -139,12 +149,19 @@
           @click="save"
         />
       </q-card-actions>
+
+      <DeletePracticeDialog
+        v-model="confirmingDelete"
+        :practice="practice"
+        @deleted="open = false"
+      />
     </q-card>
   </q-dialog>
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import DeletePracticeDialog from './DeletePracticeDialog.vue'
 import DurationInput from './DurationInput.vue'
 import { usePracticeStore } from '../stores/practice-store.js'
 import { useSettingsStore } from '../stores/settings-store.js'
@@ -164,6 +181,7 @@ const settingsStore = useSettingsStore()
 const syncStore = useSyncStore()
 
 const saving = ref(false)
+const confirmingDelete = ref(false)
 const colors = PRACTICE_COLORS
 const units = ref([...COMMON_UNITS])
 
