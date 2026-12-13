@@ -298,12 +298,30 @@ export function createGoalsRepo(db) {
     })
   }
 
+  /**
+   * Deleting the goal leaves the practice without one. Goals set apart on
+   * another device may still be stored as active, so they are superseded for
+   * good here; otherwise the next newest would take the deleted one's place.
+   */
   async function remove(id) {
-    const record = await db.goals.get(id)
-    if (!record) return null
-    const next = stampTombstone(record)
-    await db.goals.put(next)
-    return next
+    return db.transaction('rw', db.goals, async () => {
+      const record = await db.goals.get(id)
+      if (!record) return null
+      const now = nowInstant()
+      const next = stampTombstone(record, now)
+      const writes = [next]
+      if ((await activeFor(record.practiceId))?.id === id) {
+        const others = live(
+          await db.goals.where('practiceId').equals(record.practiceId).toArray(),
+        ).filter((goal) => goal.active === 1 && goal.id !== id)
+        for (const goal of others) {
+          const supersededAt = goal.supersededAt || record.createdAt
+          writes.push(stampUpdate(goal, { active: 0, supersededAt }, now))
+        }
+      }
+      await db.goals.bulkPut(writes)
+      return next
+    })
   }
 
   return { listByPractice, activeFor, allActive, create, remove }

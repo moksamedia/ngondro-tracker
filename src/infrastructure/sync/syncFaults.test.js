@@ -323,18 +323,37 @@ describe('a goal set on two devices', () => {
     history: (await device.repos.goals.listByPractice(practice.id)).map((goal) => goal.active),
   })
 
-  /** The one set last is the goal; the other reads as history. */
-  it('leaves one active goal, the same on both', async () => {
+  /** Device A's goal is the later of the two. */
+  async function setApart() {
     const now = Date.now()
     const set = (device, instant, targetDate) =>
       atTime(instant, () => device.repos.goals.create({ practiceId: practice.id, targetDate }))
-    await set(a, now - 1000, '2026-06-01')
+    const later = await set(a, now - 1000, '2026-06-01')
     await set(b, now - 2000, '2026-09-01')
     await settle()
+    return later
+  }
+
+  /** The one set last is the goal; the other reads as history. */
+  it('leaves one active goal, the same on both', async () => {
+    await setApart()
 
     const expected = { current: '2026-06-01', all: ['2026-06-01'], history: [1, 0] }
     expect(await active(a)).toEqual(expected)
     expect(await active(b)).toEqual(expected)
+  })
+
+  /** Deleting the goal must not bring back the one it replaced. */
+  it('leaves none on either once the goal is deleted', async () => {
+    const goal = await setApart()
+    await b.repos.goals.remove(goal.id)
+    await settle()
+
+    const expected = { current: undefined, all: [], history: [0] }
+    expect(await active(a)).toEqual(expected)
+    expect(await active(b)).toEqual(expected)
+    expect(await notice(a)).toBe(null)
+    expect(await notice(b)).toBe(null)
   })
 })
 
