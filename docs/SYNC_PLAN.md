@@ -1,7 +1,7 @@
 # Sync between my own devices: plan
 
-Written 2026-12-12. Stages 1 and 2 are built; see "What building it changed".
-The review is next. Nothing is deployed.
+Written 2026-12-12. Stages 1 and 2 are built and reviewed; see "What building it
+changed". Stage 3 is next. Nothing is deployed.
 
 **Goal.** Andrew's practice data syncs between his own devices, with a copy on
 a server. The app stays local-first: it works offline exactly as now.
@@ -303,6 +303,14 @@ Stages 1 and 2 followed the design above, with these differences.
   ahead of it. Found in review: stamping rows that were merely newer than the
   copy here let an old backup beat a later edit not yet pulled. The number is
   what rule 3 needs; the time is not.
+- **The server passes over a row it cannot store:** an entry or goal with no
+  practice, or an entry with no date. Found in review: one such row, which only
+  a damaged backup could hold, stopped the device from sending or receiving
+  anything. The row now stays on the device, which reports "1 change was not
+  accepted" at every sync for as long as it is there.
+- **Deleting the goal supersedes any others still stored as active.** Found in
+  review: after two devices had each set a goal, deleting the newer brought the
+  older back.
 
 ## Known and accepted
 
