@@ -1,8 +1,8 @@
 import { defineConfig } from '#q-app/wrappers'
 
-export default defineConfig(() => {
+export default defineConfig((ctx) => {
   return {
-    boot: ['db'],
+    boot: [...(ctx.mode.capacitor ? ['capacitor'] : []), 'db'],
 
     css: ['app.scss'],
 

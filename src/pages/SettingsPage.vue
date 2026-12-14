@@ -365,7 +365,7 @@ import {
 import {
   backupAge,
   backupUrgency,
-  downloadFile,
+  saveFile,
   pickBackupDirectory,
   readFileAsText,
   isUsableDirectoryHandle,
@@ -459,15 +459,23 @@ const folderLabel = computed(() =>
 )
 
 async function exportJson() {
-  const snapshot = await exportSnapshot(db)
-  downloadFile(suggestedFilename(snapshot), snapshotToJson(snapshot))
-  await save('lastBackupAt', snapshot.exportedAt)
+  try {
+    const snapshot = await exportSnapshot(db)
+    const saved = await saveFile(suggestedFilename(snapshot), snapshotToJson(snapshot))
+    if (saved) await save('lastBackupAt', snapshot.exportedAt)
+  } catch (error) {
+    notifyError(error)
+  }
 }
 
 async function exportCsv() {
-  const entries = await repos.entries.listAll()
-  const practices = await repos.practices.all()
-  downloadFile(`ngondro-daily-totals.csv`, dailyTotalsToCsv(entries, practices), 'text/csv')
+  try {
+    const entries = await repos.entries.listAll()
+    const practices = await repos.practices.all()
+    await saveFile(`ngondro-daily-totals.csv`, dailyTotalsToCsv(entries, practices), 'text/csv')
+  } catch (error) {
+    notifyError(error)
+  }
 }
 
 async function chooseFolder() {

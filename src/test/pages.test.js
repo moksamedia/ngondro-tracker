@@ -22,6 +22,7 @@ import OverviewPage from '../pages/OverviewPage.vue'
 import PracticesPage from '../pages/PracticesPage.vue'
 import PracticeDetailPage from '../pages/PracticeDetailPage.vue'
 import SettingsPage from '../pages/SettingsPage.vue'
+import { setFileSaver } from '../infrastructure/backup/fileSystem.js'
 
 let harness
 
@@ -214,6 +215,46 @@ describe('PracticeDetailPage', () => {
 })
 
 describe('SettingsPage', () => {
+  /**
+   * The backup nudge goes quiet for a week once a backup is recorded, so one
+   * that never reached anywhere must not be recorded.
+   */
+  describe('exporting a backup', () => {
+    afterEach(() => setFileSaver(null))
+
+    async function exportWith(saver) {
+      const fileSaver = vi.fn(saver)
+      setFileSaver(fileSaver)
+      const wrapper = mountPage(SettingsPage, harness)
+      const button = wrapper.findAll('button').find((item) => item.text().includes('Export JSON'))
+      await button.trigger('click')
+      await vi.waitFor(() => expect(fileSaver).toHaveBeenCalled())
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      return fileSaver
+    }
+
+    it('records the backup once the file is saved', async () => {
+      const fileSaver = await exportWith(async () => true)
+      const [filename, contents] = fileSaver.mock.calls[0]
+      expect(filename).toMatch(/^ngondro-backup-.*\.json$/)
+      await vi.waitFor(() =>
+        expect(harness.settingsStore.values.lastBackupAt).toBe(JSON.parse(contents).exportedAt),
+      )
+    })
+
+    it('records nothing when the practitioner backs out', async () => {
+      await exportWith(async () => false)
+      expect(harness.settingsStore.values.lastBackupAt).toBeFalsy()
+    })
+
+    it('records nothing when the file could not be saved', async () => {
+      await exportWith(async () => {
+        throw new Error('no space left')
+      })
+      expect(harness.settingsStore.values.lastBackupAt).toBeFalsy()
+    })
+  })
+
   /**
    * The notice names what was superseded and when, so the practitioner knows
    * where to look rather than being handed a bare count.

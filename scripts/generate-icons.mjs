@@ -54,11 +54,8 @@ function encodePng (width, height, rgba) {
 }
 
 /** Coverage of one supersampled pixel, 0..1, for the mark. */
-function markCoverage (x, y, size, { maskable }) {
+function markCoverage (x, y, size, scale) {
   const centre = size / 2
-  // A maskable icon is cropped to a circle by the platform, so the mark has to
-  // sit well inside the safe zone.
-  const scale = maskable ? 0.58 : 0.74
   const radius = (size * scale) / 2
   const stroke = radius * 0.2
 
@@ -76,9 +73,12 @@ function markCoverage (x, y, size, { maskable }) {
   return 0
 }
 
-function renderIcon (size, { maskable = false, transparent = false } = {}) {
+function renderIcon (size, { maskable = false, transparent = false, round = false, scale } = {}) {
   const rgba = Buffer.alloc(size * size * 4)
-  const corner = maskable ? 0 : size * 0.22
+  const corner = maskable ? 0 : size * (round ? 0.5 : 0.22)
+  // A maskable icon is cropped to a circle by the platform, so the mark has to
+  // sit well inside the safe zone.
+  const markScale = scale ?? (maskable ? 0.58 : 0.74)
 
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
@@ -90,7 +90,7 @@ function renderIcon (size, { maskable = false, transparent = false } = {}) {
           const px = x + (sx + 0.5) / SUPERSAMPLE
           const py = y + (sy + 0.5) / SUPERSAMPLE
           if (insideRoundedSquare(px, py, size, corner)) ground += 1
-          mark += markCoverage(px, py, size, { maskable })
+          mark += markCoverage(px, py, size, markScale)
         }
       }
 
@@ -151,4 +151,22 @@ writeFileSync('public/icons/apple-icon-152x152.png', renderIcon(152))
 writeFileSync('public/icons/apple-icon-180x180.png', renderIcon(180))
 writeFileSync('public/favicon.ico', encodeIco(renderIcon(32), 32))
 
-console.log('icons written to public/icons')
+/**
+ * Android draws an adaptive icon from a 108dp foreground over a flat colour and
+ * crops it to whatever shape the launcher uses, never inside the central 66dp.
+ * The same foreground is the launch screen. Below Android 8 the plain 48dp
+ * icons are used instead.
+ */
+const ANDROID_RES = 'src-capacitor/android/app/src/main/res'
+const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 }
+
+for (const [name, density] of Object.entries(DENSITIES)) {
+  const folder = `${ANDROID_RES}/mipmap-${name}`
+  mkdirSync(folder, { recursive: true })
+  const foreground = renderIcon(108 * density, { maskable: true, transparent: true, scale: 0.42 })
+  writeFileSync(`${folder}/ic_launcher_foreground.png`, foreground)
+  writeFileSync(`${folder}/ic_launcher.png`, renderIcon(48 * density))
+  writeFileSync(`${folder}/ic_launcher_round.png`, renderIcon(48 * density, { round: true, scale: 0.62 }))
+}
+
+console.log(`icons written to public/icons and ${ANDROID_RES}`)

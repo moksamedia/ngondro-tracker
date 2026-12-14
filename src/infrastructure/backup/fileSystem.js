@@ -134,8 +134,22 @@ export async function pruneSnapshots(
   return removed
 }
 
-/** The fallback everywhere the directory API is unavailable. */
-export function downloadFile(filename, contents, type = 'application/json') {
+let saver = downloadFile
+
+/** Replaces the browser download, for a platform that has none. */
+export function setFileSaver(replacement) {
+  saver = replacement || downloadFile
+}
+
+/**
+ * Gives the practitioner a file to keep. Resolves to whether it was saved,
+ * which is false if they backed out, so nothing records a backup not made.
+ */
+export async function saveFile(filename, contents, type = 'application/json') {
+  return saver(filename, contents, type)
+}
+
+function downloadFile(filename, contents, type) {
   if (!supportsFileDownload()) return false
   const blob = new Blob([contents], { type })
   const url = URL.createObjectURL(blob)

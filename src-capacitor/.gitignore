@@ -1,0 +1,3 @@
+node_modules/
+# The built web app, copied in by `quasar build -m capacitor`.
+www/
