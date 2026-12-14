@@ -2,7 +2,7 @@
   <q-page>
     <div class="ng-page-wrap">
       <div class="row items-center justify-between q-mb-md">
-        <h1 class="ng-title ng-practices__title">Practices</h1>
+        <h1 class="ng-title ng-page-title">Practices</h1>
         <div class="row q-gutter-sm">
           <q-btn
             v-if="!practiceStore.practices.length"
@@ -154,11 +154,6 @@ async function move(index, direction) {
 </script>
 
 <style lang="scss">
-.ng-practices__title {
-  font-size: 1.35rem;
-  margin: 0;
-}
-
 .ng-practices__table {
   width: 100%;
   border-collapse: collapse;

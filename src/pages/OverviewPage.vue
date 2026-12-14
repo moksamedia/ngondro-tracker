@@ -107,17 +107,6 @@ const showFirstRun = computed(() => practiceStore.loaded && practiceStore.practi
 </script>
 
 <style lang="scss">
-.ng-panel {
-  background: var(--ng-paper-raised);
-  border: 1px solid var(--ng-rule);
-  border-radius: 6px;
-  padding: 16px 18px 12px;
-}
-
-.ng-panel__hint {
-  font-size: 0.75rem;
-}
-
 .ng-sticky {
   position: sticky;
   top: 68px;

@@ -132,6 +132,29 @@ body.body--dark {
 
 .ng-correction { color: var(--ng-ink-soft); font-style: italic; }
 
+// ---- shared by several pages ----
+//
+// A page's own styles load with that page, so anything another page relies on
+// belongs here rather than in whichever page used it first.
+
+.ng-page-title {
+  font-size: 1.35rem;
+  margin: 0;
+}
+
+.ng-entry-dialog__title { font-size: 1.1rem; }
+
+.ng-panel {
+  background: var(--ng-paper-raised);
+  border: 1px solid var(--ng-rule);
+  border-radius: 6px;
+  padding: 16px 18px 12px;
+}
+
+.ng-panel__hint {
+  font-size: 0.75rem;
+}
+
 // ---- layout ----
 
 .ng-page-wrap {

@@ -1,7 +1,7 @@
 <template>
   <q-page>
     <div class="ng-page-wrap ng-settings">
-      <h1 class="ng-title ng-practices__title q-mb-lg">Settings &amp; data</h1>
+      <h1 class="ng-title ng-page-title q-mb-lg">Settings &amp; data</h1>
 
       <!-- ---------------------------------------------------- practice ---- -->
       <section class="ng-panel">
