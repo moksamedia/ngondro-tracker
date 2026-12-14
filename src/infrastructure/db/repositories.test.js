@@ -429,6 +429,18 @@ describe('practice ordering', () => {
     expect((await repos.practices.all()).map((practice) => practice.name)).toEqual(['B', 'A'])
     expect((await db.practices.get(b.id)).dirty).toBe(1)
   })
+
+  /** Two drags in quick succession: the order last chosen is the one kept. */
+  it('keeps the last order when two reorders overlap', async () => {
+    const ids = []
+    for (const [sortOrder, name] of ['A', 'B', 'C'].entries()) {
+      ids.push((await repos.practices.create(practiceInput({ name, sortOrder }))).id)
+    }
+    const [a, b, c] = ids
+
+    await Promise.all([repos.practices.reorder([b, c, a]), repos.practices.reorder([c, b, a])])
+    expect((await repos.practices.all()).map(({ name }) => name)).toEqual(['C', 'B', 'A'])
+  })
 })
 
 describe('settings', () => {
