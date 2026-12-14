@@ -1,0 +1,15 @@
+{
+  "name": "ngondro-tracker",
+  "version": "0.1.0",
+  "description": "Accumulation tracker for ngöndro practice. Local-first, offline-capable.",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/cli": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/share": "^8.0.0"
+  },
+  "author": "Andrew Hughes"
+}

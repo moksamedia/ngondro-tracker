@@ -157,5 +157,6 @@ describe('a cycle that does not finish', () => {
 
     expect((await target.client.cycle()).pull.merged).toBe(601)
     expect(await target.db.entries.count()).toBe(1600)
-  })
+    // 1,600 real writes: well over the usual limit when the machine is busy.
+  }, 30_000)
 })

@@ -153,7 +153,7 @@ import { formatCount, formatMediumDate } from '../domain/formatting.js'
 import { amountUnit, formatAmount, isTimed } from '../domain/amounts.js'
 import { meterAnomalies } from '../domain/counting.js'
 import { entriesToCsv } from '../infrastructure/backup/exportImport.js'
-import { downloadFile } from '../infrastructure/backup/fileSystem.js'
+import { saveFile } from '../infrastructure/backup/fileSystem.js'
 
 const props = defineProps({
   practice: { type: Object, required: true },
@@ -276,13 +276,17 @@ function confirmDelete(entry) {
   })
 }
 
-function exportCsv() {
+async function exportCsv() {
   const csv = entriesToCsv(props.entries, [props.practice])
   const slug = props.practice.name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
-  downloadFile(`ngondro-${slug}.csv`, csv, 'text/csv')
+  try {
+    await saveFile(`ngondro-${slug}.csv`, csv, 'text/csv')
+  } catch (error) {
+    $q.notify({ message: String(error?.message || error), color: 'negative', textColor: 'white' })
+  }
 }
 </script>
 

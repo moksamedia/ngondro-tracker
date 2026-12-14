@@ -119,16 +119,23 @@ export function createPracticesRepo(db) {
   }
 
   /** Reordering writes every moved row, since `sortOrder` replicates too. */
+  /**
+   * One transaction, so that a second move made while the first is saving
+   * waits for it. Each writes only the rows out of place, and judging that
+   * from an order about to change would leave a mixture of the two.
+   */
   async function reorder(orderedIds) {
-    const now = nowInstant()
-    const records = live(await db.practices.bulkGet(orderedIds))
-    const updated = records
-      .map((record, index) =>
-        record.sortOrder === index ? null : stampUpdate(record, { sortOrder: index }, now),
-      )
-      .filter(Boolean)
-    if (updated.length) await db.practices.bulkPut(updated)
-    return updated.length
+    return db.transaction('rw', db.practices, async () => {
+      const now = nowInstant()
+      const records = live(await db.practices.bulkGet(orderedIds))
+      const updated = records
+        .map((record, index) =>
+          record.sortOrder === index ? null : stampUpdate(record, { sortOrder: index }, now),
+        )
+        .filter(Boolean)
+      if (updated.length) await db.practices.bulkPut(updated)
+      return updated.length
+    })
   }
 
   return { all, get, listByStatus, create, update, remove, reorder }

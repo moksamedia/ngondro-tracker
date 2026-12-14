@@ -6,7 +6,14 @@ import prettierSkipFormatting from '@vue/eslint-config-prettier/skip-formatting'
 
 export default [
   {
-    ignores: ['dist/**', '.quasar/**', 'node_modules/**', '.wrangler/**', 'coverage/**'],
+    ignores: [
+      'dist/**',
+      '.quasar/**',
+      'node_modules/**',
+      '.wrangler/**',
+      'coverage/**',
+      'src-capacitor/**',
+    ],
   },
 
   ...pluginQuasar.configs.recommended(),

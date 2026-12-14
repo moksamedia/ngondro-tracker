@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ngöndro</string>
+    <string name="title_activity_main">Ngöndro</string>
+    <string name="package_name">com.andrewhughes.ngondro</string>
+    <string name="custom_url_scheme">com.andrewhughes.ngondro</string>
+</resources>

@@ -229,9 +229,6 @@ function reset() {
   max-width: 92vw;
 }
 
-.ng-entry-dialog__title {
-  font-size: 1.1rem;
-}
 .ng-entry-dialog__sub {
   font-size: 0.82rem;
   margin-top: 2px;

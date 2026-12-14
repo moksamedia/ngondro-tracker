@@ -18,6 +18,7 @@ npm run dev                      # http://localhost:9200
 npm test                         # 219 tests
 npm run lint
 npm run build:pwa                # -> dist/pwa
+npm run build:android            # -> dist/capacitor, see "Android"
 ```
 
 `--legacy-peer-deps` is needed because npm 10's peer resolution crashes on the
@@ -47,6 +48,8 @@ src/
   components/        including charts/
   pages/  layouts/  router/  boot/
   test/              page-mounting harness
+
+src-capacitor/       the Android app: the same build inside a Capacitor shell
 
 server/              Cloudflare Worker + D1
   index.js             /api/changes
@@ -294,6 +297,36 @@ undoes a deletion that had already synced.
 
 Snapshot the server separately: `npm run db:export -- backup.sql`, kept
 somewhere the Worker cannot reach.
+
+## Android
+
+`src-capacitor/` wraps the same application in Capacitor 8 as
+`com.andrewhughes.ngondro`. Capacitor 9 needs Node 24. The build needs Android
+Studio's SDK and Java:
+
+```bash
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+npm install --prefix src-capacitor       # once
+npm run build:android
+adb install -r --user 0 dist/capacitor/android/apk/debug/app-debug.apk
+```
+
+`-r` replaces the app and keeps its data. `--user 0` keeps it out of Samsung's
+Secure Folder, which is a second user on the phone.
+
+- **The app has its own database.** It shares nothing with the browser. Move a
+  record across with Export JSON and Import JSON, or with sync.
+- **Uninstalling deletes that database.** So does moving to a build signed with
+  a different key, because Android makes you uninstall first. This is a debug
+  build, signed with this Mac's debug key. Export before either.
+- **Sync needs the full server address** in Settings. The app is not served by
+  the Worker, so leaving the address empty reaches nothing.
+- **Exports go to the share sheet**, because an Android web view has no
+  downloads. A backup is recorded only once an app has been chosen to receive
+  it. Whether that app then kept the file cannot be known.
+- The `@capacitor/*` packages are installed only in `src-capacitor`, so nothing
+  outside `src/boot/capacitor.js` may import them.
 
 ## Tests
 
